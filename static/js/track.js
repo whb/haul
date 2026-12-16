@@ -51,6 +51,11 @@
   var hasRestDays = false;
   // 时间-速度图配置（来自设置页，localStorage 持久化）
   var trackSettings = { dayStartMin: 6 * 60, dayEndMin: 18 * 60, speedLimit: 100 };
+  var MAP_STYLE = 'amap://styles/whitesmoke'; // 统一底图样式（远山黛）
+  var FOLLOW_MIN_MS = 420;         // 回放跟随平移的最小间隔，避免逐帧平移拖垮瓦片加载
+  var lastFollowAt = 0;
+  var followPans = 0;
+  var carLabelKey = '';            // 车辆文字缓存，避免每帧重建 DOM
   var dayAxis = null;        // 当前日采样点的压缩轴（相对当天起点）
   var dayAxisTotal = 0;
   var dayGaps = [];          // 当前日内的低速断开段
@@ -98,16 +103,42 @@
     map = new AMap.Map('track-amap', {
       zoom: view.zoom,
       center: [view.centerLng, view.centerLat],
-      mapStyle: 'amap://styles/whitesmoke',
+      mapStyle: MAP_STYLE,
       viewMode: '2D',
       resizeEnable: true
     });
-    map.on('complete', function () {
+    function flushReady() {
+      if (mapReady) return;
       mapReady = true;
       var cbs = pendingCallbacks;
       pendingCallbacks = [];
       cbs.forEach(function (fn) { try { fn(); } catch (e) { console.warn(e); } });
-    });
+    }
+    map.on('complete', flushReady);
+    // 瓦片网络异常时 complete 可能迟迟不触发，兜底放行渲染
+    setTimeout(flushReady, 2500);
+    // 样式请求失败时高德会保留默认样式/空白底图；稍后校验并重试，避免必须手动刷新
+    setTimeout(verifyMapStyle, 4500);
+  }
+
+  // 底图样式兜底：读取资源计时确认 getMergedStyleData 是否成功，失败则重新应用样式（最多重试 2 次）
+  var styleRetries = 0;
+  function verifyMapStyle() {
+    if (!map || styleRetries >= 2) return;
+    var ok = null;
+    try {
+      var entries = performance.getEntriesByType ? performance.getEntriesByType('resource') : [];
+      for (var i = 0; i < entries.length; i++) {
+        var en = entries[i];
+        if (!en.name || en.name.indexOf('getMergedStyleData') < 0) continue;
+        if (en.responseStatus === undefined) { ok = true; break; } // 旧浏览器拿不到状态码，不做判断
+        if (en.responseStatus === 200) { ok = true; break; }
+      }
+    } catch (e) { ok = true; }
+    if (ok === true) return;
+    styleRetries++;
+    try { if (map.setMapStyle) map.setMapStyle(MAP_STYLE); } catch (e) {}
+    setTimeout(verifyMapStyle, 3500);
   }
 
   function bindControls() {
@@ -441,27 +472,38 @@
       lab.classList.toggle('flip', y < 20);
     }
   }
-  // 某日在压缩轴上的速度折线（抽稀到 <=800 顶点）
+  // 某日在压缩轴上的速度折线（抽稀到 <=800 顶点，并合并共线/重复顶点）
+  // 注意：整日几乎静止时会有大量 y 相同的水平共线顶点，直接写成 SVG 填充路径会让
+  // Chromium GPU 光栅化崩溃（WebGL 上下文丢失 → 底图消失、刷新后无法建图），
+  // 因此去掉多余的共线中间点，只保留转折点（渲染结果完全一致）。
   function dayPathAx(items, axis, total) {
     if (!items.length) return '';
     var stride = Math.max(1, Math.ceil(items.length / 800));
-    var parts = [];
-    for (var k = 0; k < items.length; k += stride) {
-      var it = items[k];
+    var raw = [];
+    function addPoint(it, k) {
       var f = total > 0 ? clamp01(axis[k] / total) : (items.length > 1 ? k / (items.length - 1) : 0);
       var v = Math.max(0, Math.min(chartYMax, it.speed));
-      var yv = CHART_Y_BOTTOM - (v / chartYMax) * (CHART_Y_BOTTOM - CHART_Y_TOP);
-      parts.push((parts.length ? 'L' : 'M') + (f * 100).toFixed(2) + ',' + yv.toFixed(1));
+      var x = Number((f * 100).toFixed(2));
+      var y = Number((CHART_Y_BOTTOM - (v / chartYMax) * (CHART_Y_BOTTOM - CHART_Y_TOP)).toFixed(1));
+      var prev = raw[raw.length - 1];
+      if (prev && prev[0] === x && prev[1] === y) return; // 相同坐标只留一个
+      raw.push([x, y]);
     }
+    for (var k = 0; k < items.length; k += stride) addPoint(items[k], k);
     var last = items.length - 1;
-    if (last % stride !== 0) {
-      var it2 = items[last];
-      var f2 = total > 0 ? clamp01(axis[last] / total) : 1;
-      var v2 = Math.max(0, Math.min(chartYMax, it2.speed));
-      parts.push('L' + (f2 * 100).toFixed(2) + ',' +
-        (CHART_Y_BOTTOM - (v2 / chartYMax) * (CHART_Y_BOTTOM - CHART_Y_TOP)).toFixed(1));
+    if (last % stride !== 0) addPoint(items[last], last);
+    var pts = [];
+    for (var i = 0; i < raw.length; i++) {
+      if (i > 0 && i < raw.length - 1) {
+        var a = pts[pts.length - 1], b = raw[i], c = raw[i + 1];
+        var cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if (Math.abs(cross) < 1e-6) continue; // 共线中间点丢弃
+      }
+      pts.push(raw[i]);
     }
-    return parts.join('');
+    return pts.map(function (p, idx) {
+      return (idx ? 'L' : 'M') + p[0].toFixed(2) + ',' + p[1].toFixed(1);
+    }).join('');
   }
   // 当前日完整曲线用独立 path（淡红），已驶过部分仍由 clip 裁出品牌红
   function ensureCurrentPath() {
@@ -1033,6 +1075,7 @@
     fullLine = passedLine = carMarker = startMarker = endMarker = null;
     prevDayLine.line = todayLine.line = null;
     coloredRange = null;
+    carLabelKey = '';
   }
 
   function path() {
@@ -1225,6 +1268,75 @@
     applyView(computeView());
   }
 
+  // 回放时保持当前车辆可见：计算未被左侧面板、底部回放条、顶部图例遮挡的安全区
+  // （坐标以地图容器 #track-amap 为基准）
+  function carSafeRect() {
+    var el = $('track-amap');
+    if (!el) return null;
+    var r = el.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return null;
+    var left = 16, right = 16, top = 16, bottom = 16;
+    var body = $('track-body');
+    var panel = document.querySelector('.track-panel');
+    if (panel && body && !body.classList.contains('panel-hidden')) {
+      var pr = panel.getBoundingClientRect();
+      if (pr.width > 0) left = Math.max(left, pr.right - r.left + 14);
+    }
+    var player = document.querySelector('.track-player');
+    if (player) {
+      var pl = player.getBoundingClientRect();
+      if (pl.height > 0) bottom = Math.max(bottom, r.bottom - pl.top + 14);
+    }
+    var legend = document.querySelector('.track-body .map-legend');
+    if (legend) {
+      var lg = legend.getBoundingClientRect();
+      if (lg.height > 0) top = Math.max(top, lg.bottom - r.top + 14);
+    }
+    return { left: left, right: right, top: top, bottom: bottom, w: r.width, h: r.height };
+  }
+
+  // 回放跟随：车辆「即将」被左侧面板/底部播放器/顶部图例遮挡，或即将移出地图画布时，
+  // 主动把车辆坐标设为地图中心，让车辆回到完整可见的视野中央（不改变缩放）。
+  // 关键：不能每帧 setCenter——高倍缩放下会变成 60+/秒，持续触发/中断瓦片请求，
+  // 导致底图瓦片加载不出来（底图消失）或触发高德限流，所以居中时限频（FOLLOW_MIN_MS）。
+  // 车辆安稳处在安全区中央地带时完全不动地图。
+  var FOLLOW_WARN_PX = 64;         // 距安全区边界还有该像素数时即视为「即将」遮挡/出界
+  function keepCarVisible(carPos) {
+    if (!map || !carPos || !mapReady) return;
+    var rect = carSafeRect();
+    if (!rect) return;
+    var px;
+    try { px = map.lngLatToContainer(carPos); } catch (e) { return; }
+    if (!px || !isFinite(px.x) || !isFinite(px.y)) return;
+
+    // 安全区：扣除左面板、底部播放器、顶部图例后的可视矩形
+    var minX = rect.left + 16, maxX = rect.w - rect.right - 16;
+    var minY = rect.top + 16, maxY = rect.h - rect.bottom - 16;
+    if (maxX < minX) { minX = maxX = (rect.left + rect.w - rect.right) / 2; }
+    if (maxY < minY) { minY = maxY = (rect.top + rect.h - rect.bottom) / 2; }
+
+    // 预警带：安全区再向内收缩 FOLLOW_WARN_PX，车辆进入即触发居中
+    var warnMinX = minX + FOLLOW_WARN_PX, warnMaxX = maxX - FOLLOW_WARN_PX;
+    var warnMinY = minY + FOLLOW_WARN_PX, warnMaxY = maxY - FOLLOW_WARN_PX;
+    if (warnMaxX < warnMinX) { warnMinX = warnMaxX = (minX + maxX) / 2; }
+    if (warnMaxY < warnMinY) { warnMinY = warnMaxY = (minY + maxY) / 2; }
+
+    var offCanvas = px.x < 0 || px.x > rect.w || px.y < 0 || px.y > rect.h;
+    var nearEdge = px.x < warnMinX || px.x > warnMaxX || px.y < warnMinY || px.y > warnMaxY;
+    if (!offCanvas && !nearEdge) return; // 车辆安稳落在可视区中央，保持地图不动
+
+    // 出画布/跨天跳点属于突发大位移，立即居中；一般接近边缘则遵守限频。
+    var now = Date.now();
+    if (!offCanvas && now - lastFollowAt < FOLLOW_MIN_MS) return;
+    lastFollowAt = now;
+
+    // 将车辆坐标设为地图中心；immediately=true 跳过平滑动画，回放时一步到位
+    try {
+      map.setCenter(carPos, true);
+      followPans++;
+    } catch (e) {}
+  }
+
   function seek(i) {
     if (!points.length) return;
     idx = Math.max(0, Math.min(i, points.length - 1));
@@ -1298,7 +1410,11 @@
       '</div>';
     if (carMarker) {
       carMarker.setPosition(carPos);
-      carMarker.setContent(content);
+      // 里程文字按 0.1km 取整，变化不频繁；未变化时不重建 HTML，降低回放时的 DOM/渲染开销
+      if (carLabelKey !== odoKm) {
+        carMarker.setContent(content);
+        carLabelKey = odoKm;
+      }
     } else {
       carMarker = new AMap.Marker({
         position: carPos,
@@ -1306,8 +1422,12 @@
         content: content,
         zIndex: 60
       });
+      carLabelKey = odoKm;
       map.add(carMarker);
     }
+
+    // 回放中：不论当前缩放级别，都保证车辆留在可视安全区内
+    if (playing) keepCarVisible(carPos);
 
     updateRange();
     updateInfo(p);
@@ -1408,6 +1528,19 @@
           polylines: map.getAllOverlays('polyline').length,
           markers: map.getAllOverlays('marker').length
         } : null,
+        view: (function () {
+          if (!map || !mapReady) return null;
+          try {
+            var c = map.getCenter();
+            var carPx = null;
+            if (carMarker) {
+              var pos = carMarker.getPosition();
+              var px = map.lngLatToContainer(pos);
+              if (px) carPx = [Math.round(px.getX ? px.getX() : px.x), Math.round(px.getY ? px.getY() : px.y)];
+            }
+            return { zoom: map.getZoom(), center: [c.lng, c.lat], carPx: carPx, pans: followPans };
+          } catch (e) { return null; }
+        })(),
         head: drawPath.slice(0, 3)
       };
       if (full) { d.path = snapPath; d.index = snapIndex; }
