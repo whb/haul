@@ -64,7 +64,7 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 
 .rail-logo{
   height:38px;border-radius:11px;display:flex;align-items:center;gap:12px;
-  padding-left:0;color:var(--ink);flex:0 0 auto;
+  padding-left:calc((100% - 38px) / 2);color:var(--ink);flex:0 0 auto;
 }
 .rail-logo-mark{
   width:38px;height:38px;flex:0 0 38px;border-radius:11px;
@@ -76,7 +76,9 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .rail-divider{width:100%;height:1px;background:var(--line);margin:6px 0 4px;flex:0 0 auto}
 .rail-item{
   position:relative;height:40px;min-height:40px;border-radius:10px;
-  display:flex;align-items:center;gap:14px;padding:0 7px;
+  display:flex;align-items:center;gap:14px;
+  /* 折叠态：左右内边距按 24px 图标等分，图标居中；右侧留白不再偏大 */
+  padding:0 calc((100% - 24px) / 2);
   color:#8A8D95;transition:background .18s ease-out,color .18s ease-out;flex:0 0 auto;
 }
 .rail-ico{width:24px;height:24px;flex:0 0 24px;display:grid;place-items:center}
@@ -85,12 +87,12 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .rail-item:hover{background:#EEF0F2;color:var(--ink)}
 .rail-item.active{background:#FDECEE;color:var(--accent)}
 .rail-item.active::before{content:'';position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
-.rail-dot{position:absolute;right:12px;top:9px;width:6px;height:6px;border-radius:50%;background:var(--accent);border:1.5px solid #fff}
+.rail-dot{position:absolute;right:6px;top:9px;width:6px;height:6px;border-radius:50%;background:var(--accent);border:1.5px solid #fff}
 .rail-spacer{flex:1}
 /* 手动展开 / 收起按钮 */
 .rail-toggle{
   width:100%;height:40px;flex:0 0 40px;border-radius:10px;margin-top:2px;
-  display:flex;align-items:center;gap:14px;padding:0 7px;
+  display:flex;align-items:center;gap:14px;padding:0 calc((100% - 24px) / 2);
   color:#8A8D95;transition:background .18s ease-out,color .18s ease-out;
 }
 .rail-toggle:hover{background:#EEF0F2;color:var(--ink)}
@@ -100,8 +102,15 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .rail-expanded .rail-toggle{color:#666A72}
 .rail-expanded .rail-toggle .rail-ico{transform:rotate(180deg)}
 .rail-avatar{
-  height:38px;flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:0 2px;
+  height:38px;flex:0 0 auto;display:flex;align-items:center;gap:12px;
+  padding:0 calc((100% - 34px) / 2);
 }
+/* 展开态：恢复左对齐行内布局 */
+.rail-expanded .rail-logo{padding-left:0}
+.rail-expanded .rail-item,
+.rail-expanded .rail-toggle{padding:0 7px}
+.rail-expanded .rail-avatar{padding:0 2px}
+.rail-expanded .rail-dot{right:12px}
 .rail-avatar-mark{
   width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:#6C7C72;color:#fff;
   display:grid;place-items:center;font-size:11px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.12);
