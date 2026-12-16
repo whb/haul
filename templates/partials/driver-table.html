@@ -1,0 +1,16 @@
+{{define "driver-table"}}
+<div class="table-wrap"><table>
+<thead><tr><th>司机</th><th>电话</th><th>驾照</th><th>状态</th><th>车辆</th><th>入职时间</th></tr></thead>
+<tbody>
+{{range .Drivers}}
+<tr>
+  <td><div class="row-avatar"><span class="avatar" style="background:{{.AvatarBg}}">{{.Avatar}}</span><div><b>{{.Name}}</b><br><span style="font-size:9.5px;color:#9A9D96">{{.Email}}</span></div></div></td>
+  <td>{{.Phone}}</td>
+  <td>{{.License}}</td>
+  <td><span class="badge {{statusClass .Status}}">{{statusLabel .Status}}</span></td>
+  <td>{{if .VehicleID}}<span class="link-like" onclick="location='/dashboard?v={{.VehicleID}}'">追踪车辆</span>{{else}}—{{end}}</td>
+  <td>{{.JoinedAt}}</td>
+</tr>
+{{end}}
+</tbody></table></div>
+{{end}}

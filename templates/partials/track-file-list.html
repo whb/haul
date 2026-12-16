@@ -1,0 +1,29 @@
+{{define "track-file-list"}}
+{{if .TrackFiles}}
+{{range .TrackFiles}}
+<button class="fleet-item track-item {{if eq .ID $.SelectedID}}selected{{end}}" data-id="{{.ID}}"
+        onclick="selectTrack({{.ID}})"
+        data-title="{{.Plate}} · {{.Customer}} · {{num .CleanPointCount}} 点">
+  <span class="avatar track-avatar">{{plateshort .Plate}}</span>
+  <span class="fleet-info">
+    <span class="fleet-row1">
+      <b>{{.Plate}}</b>
+      <span class="fleet-time">{{num .CleanPointCount}} 点</span>
+    </span>
+    <span class="fleet-row2">
+      <span class="fleet-driver">{{.Customer}}</span>
+      <span class="status-badge moving">{{km .DistanceKm}} 公里</span>
+    </span>
+    <span class="fleet-row3">
+      <span>{{trackrange .StartTime .EndTime}}</span>
+    </span>
+  </span>
+</button>
+{{end}}
+{{else}}
+<div class="empty-state">
+  暂无轨迹文件<br>
+  <span style="font-size:11px">点击上方「导入轨迹文件」上传 .xlsx / .xls</span>
+</div>
+{{end}}
+{{end}}

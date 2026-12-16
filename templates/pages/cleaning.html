@@ -1,0 +1,78 @@
+{{define "cleaning"}}
+<div class="dash">
+  <header class="topbar">
+    <div class="track-head">
+      <h1>轨迹清洗</h1>
+      <p>异常点清洗完成后与原始轨迹独立保存，系统默认使用清洗后数据 · 已清洗 {{.TrackSummary.Files}} 份 / 原始 {{num .TrackSummary.Points}} 点 → 清洗后 {{num .TrackSummary.CleanPoints}} 点 · 剔除 {{num .TrackSummary.Removed}} 点</p>
+    </div>
+    <div class="top-right">
+      <div class="live-chip"><span class="live-dot"></span><span>数据集</span><b>{{.DateLabel}}</b></div>
+    </div>
+  </header>
+
+  <div class="dash-body track-body clean-body" id="clean-body">
+    <!-- 地图：清洗前后对比 -->
+    <section class="map-wrap" id="clean-map-wrap">
+      <div id="clean-amap" class="amap" aria-label="轨迹清洗前后对比地图"></div>
+      <div id="clean-map-fallback" class="map-fallback" hidden>地图加载失败，请检查网络或密钥配置</div>
+
+      <div class="map-legend clean-legend" id="clean-legend">
+        <button class="clean-layer-toggle active" data-layer="raw" type="button" title="显示/隐藏清洗前原始轨迹">
+          <i class="lg-line raw"></i>清洗前（原始）
+        </button>
+        <button class="clean-layer-toggle active" data-layer="clean" type="button" title="显示/隐藏清洗后轨迹">
+          <i class="lg-line clean"></i>清洗后
+        </button>
+        <button class="clean-layer-toggle active" data-layer="dots" type="button" title="显示/隐藏未清洗的轨迹点">
+          <i class="lg-dot normal"></i>轨迹点
+        </button>
+        <button class="clean-layer-toggle active" data-layer="anom" type="button" title="显示/隐藏异常点与偏离段">
+          <i class="lg-dot anom"></i>异常点 / 偏离段
+        </button>
+        <em class="tp-snap-status" id="clean-status"></em>
+      </div>
+
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="clean-fit" title="全览轨迹" aria-label="全览轨迹">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+        <button class="zoom-btn" id="clean-zoom-in" title="放大" aria-label="放大">+</button>
+        <button class="zoom-btn" id="clean-zoom-out" title="缩小" aria-label="缩小">−</button>
+      </div>
+    </section>
+
+    <!-- 左侧悬浮：已清洗轨迹列表 -->
+    <aside class="fleet-panel track-panel clean-panel" id="clean-panel">
+      <div class="panel-head">
+        <div><h2>已清洗轨迹</h2><span>{{.TrackSummary.Files}} 份 · 剔除 {{num .TrackSummary.Removed}} 点</span></div>
+      </div>
+      <form class="track-search" hx-get="/frag/cleaning-list" hx-target="#clean-list" hx-swap="innerHTML"
+            hx-trigger="input changed delay:250ms">
+        <svg viewBox="0 0 24 24" class="ico"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
+        <input type="search" name="q" placeholder="搜索车牌或车型" autocomplete="off">
+        <input type="hidden" name="f" id="clean-search-f" value="{{.SelectedID}}">
+      </form>
+      <div id="clean-list" class="fleet-list">
+        {{template "cleaning-list" .}}
+      </div>
+    </aside>
+
+    <!-- 右侧悬浮：清洗摘要 + 异常段 -->
+    <aside class="track-detail-panel clean-detail-panel" id="clean-detail">
+      {{template "cleaning-detail" .}}
+    </aside>
+  </div>
+</div>
+
+<script>
+window.haulCleanFileID = {{.SelectedID}};
+function selectCleanTrack(id){
+  document.querySelectorAll('.clean-item').forEach(function(el){
+    el.classList.toggle('selected', Number(el.dataset.id)===Number(id));
+  });
+  var f=document.getElementById('clean-search-f'); if(f) f.value=id;
+  htmx.ajax('GET','/frag/cleaning-detail?f='+id,{target:'#clean-detail',swap:'innerHTML'});
+  if(window.haulClean) window.haulClean.load(id);
+}
+</script>
+{{end}}

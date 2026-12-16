@@ -1,0 +1,32 @@
+{{define "cleaning-list"}}
+{{if .TrackFiles}}
+{{range .TrackFiles}}
+<button class="fleet-item track-item clean-item {{if eq .ID $.SelectedID}}selected{{end}}" data-id="{{.ID}}"
+        onclick="selectCleanTrack({{.ID}})"
+        data-title="{{.Plate}} · 原始 {{.PointCount}} 点 · 剔除 {{.RemovedCount}} 点">
+  <span class="avatar track-avatar">{{plateshort .Plate}}</span>
+  <span class="fleet-info">
+    <span class="fleet-row1">
+      <b>{{.Plate}}</b>
+      {{if gt .RemovedCount 0}}
+      <span class="clean-removed-pill">剔除 {{.RemovedCount}}</span>
+      {{else}}
+      <span class="clean-ok-pill">无异常</span>
+      {{end}}
+    </span>
+    <span class="fleet-row2">
+      <span class="fleet-driver">{{.Customer}}</span>
+      <span class="status-badge moving">{{num .CleanPointCount}} 点</span>
+    </span>
+    <span class="fleet-row3">
+      <span>{{trackrange .StartTime .EndTime}}</span>
+    </span>
+  </span>
+</button>
+{{end}}
+{{else}}
+<div class="empty-state">
+  暂无匹配的已清洗轨迹
+</div>
+{{end}}
+{{end}}

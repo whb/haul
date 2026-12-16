@@ -1,0 +1,23 @@
+{{define "drivers"}}
+<div class="page">
+  <div class="page-head">
+    <div><h1>司机管理</h1><p>{{.Stats.DriversOnDuty}} 人当班 · 共 48 名持证司机</p></div>
+    <div class="page-actions">
+      <button class="btn primary" hx-on:click="document.getElementById('new-driver').classList.toggle('open')">+ 新增司机</button>
+    </div>
+  </div>
+  <div class="card" id="new-driver" style="display:none;margin-bottom:16px">
+    <div class="card-head"><h3>新增司机</h3></div>
+    <form class="form-grid" hx-post="/action/save-driver" hx-target="#driver-table" hx-swap="innerHTML" hx-on::after-request="this.reset()">
+      <div class="field"><label>姓名</label><input name="name" required></div>
+      <div class="field"><label>电话</label><input name="phone" placeholder="+86 10 6666 0000"></div>
+      <div class="field"><label>状态</label><select name="status"><option value="on_duty">当班</option><option value="off_duty">休班</option></select></div>
+      <div class="field full"><button type="submit" class="btn primary">保存司机</button></div>
+    </form>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>全部司机</h3><span>实时名册</span></div>
+    <div id="driver-table">{{template "driver-table" .}}</div>
+  </div>
+</div>
+{{end}}

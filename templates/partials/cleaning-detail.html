@@ -1,0 +1,82 @@
+{{define "cleaning-detail"}}
+{{if .TrackFile.ID}}
+<div class="clean-detail-head">
+  <div class="td-title">
+    <h2>{{.TrackFile.Plate}}</h2>
+    <span>{{.TrackFile.Customer}} · 清洗于 {{.TrackFile.CleanedAt}}</span>
+  </div>
+  <span class="clean-done-badge">
+    <svg viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></svg>已清洗
+  </span>
+</div>
+
+<div class="clean-detail-scroll">
+  <!-- 清洗前后点数对比 -->
+  <div class="clean-metrics">
+    <div class="cm-card cm-raw">
+      <span>清洗前</span>
+      <b>{{num .TrackFile.PointCount}}</b>
+      <small>原始定位点</small>
+    </div>
+    <div class="cm-arrow">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5"/></svg>
+    </div>
+    <div class="cm-card cm-clean">
+      <span>清洗后</span>
+      <b>{{num .TrackFile.CleanPointCount}}</b>
+      <small>有效定位点</small>
+    </div>
+  </div>
+
+  <div class="clean-removed-card">
+    <div class="crc-main">
+      <span>剔除异常点</span>
+      <b>{{num .TrackFile.RemovedCount}}</b>
+      <small>占原始 {{pctOf .TrackFile.RemovedCount .TrackFile.PointCount}}</small>
+    </div>
+    <div class="clean-reason-chips">
+      <span class="reason-chip drift"><i></i>往返漂移 <b>{{.CleanReasons.Drift}}</b></span>
+      <span class="reason-chip jump"><i></i>位移跳变 <b>{{.CleanReasons.Jump}}</b></span>
+      <span class="reason-chip odo-back"><i></i>里程表倒流 <b>{{.CleanReasons.OdoBack}}</b></span>
+    </div>
+  </div>
+
+  <!-- 异常段列表 -->
+  <div class="clean-seg-head">
+    <h3>异常段</h3>
+    <span>{{len .CleanSegments}} 处{{if .CleanSegments}} · 点击定位{{end}}</span>
+  </div>
+  {{if .CleanSegments}}
+  <div class="clean-seg-list" id="clean-seg-list">
+    {{range $i, $s := .CleanSegments}}
+    <button class="clean-seg" type="button" data-seg="{{$i}}" onclick="window.haulClean && haulClean.focusSegment({{$i}})">
+      <span class="clean-seg-idx">{{add $i 1}}</span>
+      <span class="clean-seg-main">
+        <span class="clean-seg-top">
+          <b class="clean-seg-reason reason-{{$s.Reason}}">{{reasonLabel $s.Reason}}</b>
+          <span class="clean-seg-count">{{$s.Count}} 点</span>
+        </span>
+        <span class="clean-seg-time">{{clock $s.StartTime}} → {{clock $s.EndTime}}</span>
+        <span class="clean-seg-meta">最大偏离 {{printf "%.0f" $s.MaxDev}} 米</span>
+      </span>
+      <svg class="clean-seg-go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="clean-empty-seg">
+    <svg viewBox="0 0 24 24"><path d="M5 12l4 4L19 6"/></svg>
+    <span>未发现异常点，清洗前后轨迹一致</span>
+  </div>
+  {{end}}
+
+  <!-- 导出 -->
+  <div class="clean-export-row">
+    <a class="btn ghost" href="/action/track-export?f={{.TrackFile.ID}}&format=xlsx&ui=clean">导出清洗后 Excel</a>
+    <a class="btn ghost" href="/action/track-export?f={{.TrackFile.ID}}&format=xlsx&clean=0&ui=clean">导出原始 Excel</a>
+  </div>
+</div>
+{{else}}
+<div class="empty-state">请选择左侧已清洗轨迹</div>
+{{end}}
+{{end}}

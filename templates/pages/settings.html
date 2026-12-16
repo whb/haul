@@ -1,0 +1,71 @@
+{{define "settings"}}
+<div class="page">
+  <div class="page-head">
+    <div><h1>系统设置</h1><p>车队工作区配置</p></div>
+  </div>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>工作区</h3><span>祥龙物流调度</span></div>
+      <form class="form-grid" hx-post="/action/save-settings">
+        <div class="field"><label>企业名称</label><input value="祥龙物流"></div>
+        <div class="field"><label>调度时区</label><select><option>北京时间 (UTC+8)</option><option>协调世界时 (UTC)</option></select></div>
+        <div class="field"><label>默认地图视图</label><select><option>实时路况</option><option>标准地图</option></select></div>
+        <div class="field"><label>自动刷新间隔</label><select><option>7 秒</option><option>15 秒</option><option>30 秒</option></select></div>
+        <div class="field full"><button type="submit" class="btn primary">保存修改</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>轨迹回放</h3><span>时间-速度图</span></div>
+      <form class="form-grid" id="track-settings-form" hx-post="/action/save-settings">
+        <div class="field"><label>白天开始</label><input type="time" id="set-day-start" value="06:00"></div>
+        <div class="field"><label>白天结束</label><input type="time" id="set-day-end" value="18:00"></div>
+        <div class="field"><label>超速阈值 (km/h)</label><input type="number" id="set-speed-limit" value="100" min="1" max="400"></div>
+        <div class="field full"><span style="font-size:10px;color:#9A9D96">夜晚为白天结束至次日开始；仅影响车辆轨迹的时间-速度图。</span></div>
+        <div class="field full"><button type="submit" class="btn primary">保存修改</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>系统状态</h3><span>运行状态</span></div>
+      <div class="legend-list">
+        <div><i style="background:#2F7D5B"></i>数据库 <b style="margin-left:auto">已连接 · SQLite</b></div>
+        <div><i style="background:#2F7D5B"></i>实时定位 <b style="margin-left:auto">运行中</b></div>
+        <div><i style="background:#2F7D5B"></i>车辆数量 <b style="margin-left:auto">{{.Stats.TotalVehicles}}</b></div>
+        <div><i style="background:#E58B2A"></i>未处理告警 <b style="margin-left:auto">{{.Stats.OpenAlerts}}</b></div>
+      </div>
+      <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line);font-size:10.5px;color:#9A9D96">
+        祥龙物流车队管理系统 · Go + htmx + SQLite<br>设计参考：Reza Moradi / Dribbble
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* toast 由服务端 HX-Trigger 统一驱动 */
+/* 轨迹回放配置：与 track.js 共享同一组 localStorage 键 */
+(function () {
+  var KEYS = {
+    dayStart: 'haul.track.dayStart',
+    dayEnd: 'haul.track.dayEnd',
+    speedLimit: 'haul.track.speedLimit'
+  };
+  var DEF = { dayStart: '06:00', dayEnd: '18:00', speedLimit: '100' };
+  function el(id) { return document.getElementById(id); }
+  function read(k) { try { return localStorage.getItem(KEYS[k]) || DEF[k]; } catch (e) { return DEF[k]; } }
+  function write(k, v) { try { localStorage.setItem(KEYS[k], v); } catch (e) {} }
+  function fill() {
+    var ds = el('set-day-start'), de = el('set-day-end'), sl = el('set-speed-limit');
+    if (ds) ds.value = read('dayStart');
+    if (de) de.value = read('dayEnd');
+    if (sl) sl.value = read('speedLimit');
+  }
+  function save() {
+    var ds = el('set-day-start'), de = el('set-day-end'), sl = el('set-speed-limit');
+    if (ds && /^\d{1,2}:\d{2}$/.test(ds.value)) write('dayStart', ds.value);
+    if (de && /^\d{1,2}:\d{2}$/.test(de.value)) write('dayEnd', de.value);
+    if (sl && Number(sl.value) > 0) write('speedLimit', String(Math.round(Number(sl.value))));
+  }
+  fill();
+  var form = el('track-settings-form');
+  if (form) form.addEventListener('submit', save);
+})();
+</script>
+{{end}}

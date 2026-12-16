@@ -1,0 +1,19 @@
+{{define "stops"}}
+<div class="page">
+  <div class="page-head">
+    <div><h1>配送站点</h1><p>今日已送达 {{.Stats.Delivered}} / {{.Stats.Planned}} 个站点</p></div>
+    <div class="page-actions">
+      <form hx-get="/stops" hx-trigger="change" style="display:flex;gap:8px;align-items:center">
+        <span style="font-size:11px;color:#9A9D96">线路：</span>
+        <select name="route" class="btn ghost" hx-on:change="window.location='/stops?route='+this.value">
+          {{range .Routes}}<option value="{{.ID}}" {{if eq .ID $.SelectedID}}selected{{end}}>{{.Code}} · {{.VehicleCode}}</option>{{end}}
+        </select>
+      </form>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>配送时间线</h3><span>{{len .Stops}} 个站点</span></div>
+    <div id="route-detail">{{template "route-detail" .}}</div>
+  </div>
+</div>
+{{end}}

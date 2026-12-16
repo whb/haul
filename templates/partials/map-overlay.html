@@ -1,0 +1,36 @@
+{{define "map-overlay"}}
+<!-- 路线折线（当前车辆） -->
+{{if .Vehicle.RouteID}}
+<svg class="map-dynamic" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
+  {{if gt (len .Stops) 1}}
+  <polyline class="route-done" points="{{range .Stops}}{{if eq .Status "delivered"}}{{.X}},{{.Y}} {{end}}{{end}}"/>
+  <polyline class="route-next" points="{{range .Stops}}{{if ne .Status "delivered"}}{{.X}},{{.Y}} {{end}}{{end}}"/>
+  {{end}}
+  <!-- 站点 -->
+  {{range .Stops}}
+  <g class="stop {{.Status}}">
+    <circle cx="{{.X}}" cy="{{.Y}}" r="13" class="stop-circle {{if eq .Status "pending"}}{{if eq .Seq 4}}current{{end}}{{end}}"/>
+    <text x="{{.X}}" y="{{addf .Y 4}}" class="stop-num {{if eq .Seq 4}}current{{end}}">{{.Seq}}</text>
+  </g>
+  {{end}}
+  <!-- 其它车辆 -->
+  {{range .Vehicles}}{{if ne .ID $.SelectedID}}
+  <g class="car {{.Status}}" transform="translate({{.X}},{{.Y}})">
+    <circle r="11" class="car-circle {{.Status}}"/>
+    {{if eq .Status "moving"}}<path d="M-4 -6 L5 0 L-4 6 Z" class="car-arrow"/>{{else if eq .Status "delayed"}}<path d="M-5 -6 L5 0 L-5 6 Z" class="car-arrow"/>{{else}}<circle r="3" class="car-idle-dot"/>{{end}}
+  </g>
+  {{end}}{{end}}
+  <!-- 选中车辆 -->
+  <g class="car selected" transform="translate({{.Vehicle.X}},{{.Vehicle.Y}})">
+    <circle r="22" class="car-pulse"/>
+    <circle r="15" class="car-circle selected"/>
+    <path d="M-5 -7 L7 0 L-5 7 Z" class="car-arrow selected"/>
+  </g>
+  <g class="car-label" transform="translate({{.Vehicle.X}},{{subf .Vehicle.Y 22}})">
+    <rect x="-56" y="-12" width="112" height="24" rx="12" class="label-bg"/>
+    <circle cx="-42" cy="0" r="3.5" fill="#59D68A"/>
+    <text x="-33" y="4" class="label-text">{{.Vehicle.Code}} · {{.Vehicle.SpeedKmh}} km/h</text>
+  </g>
+</svg>
+{{end}}
+{{end}}

@@ -1,0 +1,5 @@
+{{define "conversation"}}
+{{range .Messages}}
+<div class="bubble {{.From}}"><span>{{.Text}}</span><time>{{.CreatedAt}}</time></div>
+{{end}}
+{{end}}

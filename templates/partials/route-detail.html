@@ -1,0 +1,16 @@
+{{define "route-detail"}}
+<div class="route-detail">
+  <div style="margin-bottom:12px">
+    <h3 style="margin:0;font-size:15px;font-weight:800">{{.Route.Code}}</h3>
+    <span style="font-size:10.5px;color:#9A9D96">{{.Route.Name}} · {{.Route.VehicleCode}} · 预计 {{.Route.ETA}}</span>
+    <div class="progress-track" style="margin-top:8px"><i style="width:{{.Route.Progress}}%"></i></div>
+  </div>
+  {{range .Stops}}
+  <div class="route-line {{.Status}} {{if eq .Seq 4}}current{{end}}">
+    <span class="route-num">{{.Seq}}</span>
+    <div class="route-info"><b>{{.Name}}</b><span>{{.Address}} · {{.Note}}</span></div>
+    <time>{{.ETA}}</time>
+  </div>
+  {{end}}
+</div>
+{{end}}

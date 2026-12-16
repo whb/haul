@@ -1,0 +1,20 @@
+{{define "alerts"}}
+<div class="page">
+  <div class="page-head">
+    <div><h1>告警中心</h1><p>{{.Stats.OpenAlerts}} 条未处理告警 · 调度待办</p></div>
+    <div class="page-actions"><button class="btn ghost" onclick="location='/dashboard'">返回地图</button></div>
+  </div>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>当前告警</h3><span>{{len .Alerts}} 条</span></div>
+      <div id="alert-list" class="alert-list">{{template "alert-list" .}}</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>动态记录</h3><span>最新事件</span></div>
+      <ul class="timeline">
+        {{range .Events}}<li><i></i><div><b>{{.Message}}</b><br><span style="font-size:9.5px;color:#9A9D96">{{.Vehicle}} · {{typeLabel .Type}}</span></div><time>{{.CreatedAt}}</time></li>{{end}}
+      </ul>
+    </div>
+  </div>
+</div>
+{{end}}

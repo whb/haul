@@ -1,0 +1,229 @@
+{{define "tracks"}}
+<div class="dash">
+  <!-- 顶部栏 -->
+  <header class="topbar">
+    <div class="track-head">
+      <h1>车辆轨迹</h1>
+    </div>
+    <div class="track-topstats" id="track-detail">
+      {{template "track-detail" .}}
+    </div>
+    <div class="top-right">
+      <div class="live-chip"><span class="live-dot"></span><span>数据集</span><b>{{.DateLabel}}</b></div>
+    </div>
+  </header>
+
+  <!-- 主体：地图铺满，左右面板悬浮其上 -->
+  <div class="dash-body track-body" id="track-body">
+    <!-- 底层：轨迹回放地图（铺满整个区域） -->
+    <section class="map-wrap" id="track-map-wrap">
+      <div id="track-amap" class="amap" aria-label="高德地图车辆轨迹回放"></div>
+      <div id="track-map-fallback" class="map-fallback" hidden>地图加载失败，请检查网络或密钥配置</div>
+
+      <!-- 图例 + 道路吸附开关 -->
+      <div class="map-legend">
+        <span><i class="lg-line track-full"></i>未到日期</span>
+        <span><i class="lg-line track-prev"></i>前几天</span>
+        <span><i class="lg-line track-today"></i>当天</span>
+        <span><i class="lg-line track-passed"></i>当天已驶过</span>
+        <span><i class="lg-dot moving"></i>当前位置</span>
+        <i class="legend-sep"></i>
+        <button class="snap-toggle" id="tp-snap" type="button" aria-pressed="true" title="切换道路吸附 / 直线连线">
+          <svg viewBox="0 0 24 24"><path d="M4 19V7m0 12h16M8 16V9m4 7V6m4 10v-4m4 4v-7"/></svg>
+          道路吸附
+        </button>
+        <em class="tp-snap-status" id="tp-snap-status"></em>
+      </div>
+
+      <!-- 缩放控件 -->
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="track-fit" title="全览轨迹" aria-label="全览轨迹">
+          <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+        <button class="zoom-btn" id="track-zoom-in" title="放大" aria-label="放大">+</button>
+        <button class="zoom-btn" id="track-zoom-out" title="缩小" aria-label="缩小">−</button>
+      </div>
+
+      <!-- 底部回放控制条 -->
+      <div class="track-player" id="track-player">
+        <div class="tp-main">
+          <button class="tp-btn" id="tp-toggle" title="播放" aria-label="播放">
+            <svg viewBox="0 0 24 24" id="tp-icon" aria-hidden="true"><path id="tp-icon-path" d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/></svg>
+          </button>
+          <div class="tp-info">
+            <div class="tp-time" id="tp-time">—</div>
+            <div class="tp-addr" id="tp-addr">选择左侧车辆后加载轨迹</div>
+          </div>
+          <div class="tp-stats">
+            <div><span>速度</span><b id="tp-speed">0</b><small>公里/时</small></div>
+            <div><span>方向</span><b id="tp-dir">—</b></div>
+            <div><span>里程</span><b id="tp-odo">0.0</b><small>公里</small></div>
+          </div>
+        </div>
+        <div class="tp-progress">
+          <!-- 时间-速度曲线与回放进度合并为同一时间轴：曲线本身可点击/拖动定位 -->
+          <div class="tp-chart" id="tp-chart">
+            <div class="tp-chart-ylabels" aria-hidden="true">
+              <span id="tp-yl-max">100</span>
+              <span id="tp-yl-mid">50</span>
+              <span>0</span>
+            </div>
+            <div class="tp-chart-main">
+              <div class="tp-chart-plot" id="tp-chart-plot" title="点击或拖动调整回放位置">
+                <svg id="tp-chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="tp-grad-full" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#9EA3AC" stop-opacity=".26"/>
+                      <stop offset="1" stop-color="#9EA3AC" stop-opacity=".02"/>
+                    </linearGradient>
+                    <linearGradient id="tp-grad-passed" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#D71019" stop-opacity=".32"/>
+                      <stop offset="1" stop-color="#D71019" stop-opacity=".02"/>
+                    </linearGradient>
+                    <clipPath id="tp-clip"><rect id="tp-chart-clip" x="0" y="0" width="0" height="100"/></clipPath>
+                  </defs>
+                  <g id="tp-chart-bands" aria-hidden="true"></g>
+                  <g class="tp-chart-grid">
+                    <line x1="0" y1="8" x2="100" y2="8"/>
+                    <line x1="0" y1="51" x2="100" y2="51"/>
+                    <line x1="0" y1="94" x2="100" y2="94"/>
+                  </g>
+                  <g id="tp-chart-limit-line" class="tp-chart-limit-line" aria-hidden="true"></g>
+                  <path id="tp-chart-full-area" class="tp-area-full"></path>
+                  <path id="tp-chart-full-line" class="tp-line-full"></path>
+                  <g id="tp-chart-passed" clip-path="url(#tp-clip)">
+                    <path id="tp-chart-passed-area" class="tp-area-passed"></path>
+                    <path id="tp-chart-passed-line" class="tp-line-passed"></path>
+                  </g>
+                </svg>
+                <div class="tp-chart-gaps" id="tp-chart-gaps" aria-hidden="true"></div>
+                <button class="tp-day-nav prev" id="tp-day-prev" type="button" title="上一天" aria-label="上一天">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+                </button>
+                <button class="tp-day-nav next" id="tp-day-next" type="button" title="下一天" aria-label="下一天">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <span class="tp-chart-unit">km/h</span>
+                <div class="tp-chart-limit-label" id="tp-chart-limit-label" aria-hidden="true"></div>
+                <div class="tp-chart-playhead" id="tp-chart-playhead">
+                  <span class="tp-chart-dot" id="tp-chart-dot"></span>
+                  <b class="tp-chart-tip" id="tp-chart-tip">0 km/h</b>
+                </div>
+                <input type="range" id="tp-range" class="tp-range" min="0" max="1000" value="0" step="1" aria-label="回放进度">
+              </div>
+              <div class="tp-chart-xlabels" id="tp-chart-xlabels" aria-hidden="true">
+                <span>—</span><span>—</span><span>—</span><span>—</span><span>—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 左上悬浮：轨迹文件列表 -->
+    <aside class="fleet-panel track-panel" id="track-panel">
+      <div class="panel-head">
+        <div><h2>轨迹文件</h2><span>{{.TrackSummary.Vehicles}} 辆车 · {{.TrackSummary.Files}} 份</span></div>
+        <div class="panel-head-actions">
+          <button class="icon-btn small" id="track-filter-btn" title="按车型筛选" aria-label="按车型筛选">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          </button>
+          <button class="icon-btn small" id="track-collapse" title="隐藏轨迹文件" aria-label="隐藏轨迹文件">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 导入导出操作 -->
+      <div class="track-ops">
+        <form id="track-upload-form" hx-post="/action/track-import" hx-target="#track-file-list" hx-swap="innerHTML"
+              hx-encoding="multipart/form-data" hx-indicator="#track-importing">
+          <input type="file" id="track-files" name="files" multiple accept=".xlsx,.xls" hidden>
+          <button type="button" class="btn primary wide" id="track-choose">
+            <svg viewBox="0 0 24 24" class="ico"><path d="M12 16V4M7 9l5-5 5 5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+            导入轨迹文件
+          </button>
+          <span id="track-importing" class="htmx-indicator track-loading">正在导入…</span>
+        </form>
+        <div class="track-export-row">
+          <a class="btn ghost" id="track-export-xlsx" href="#" download>
+            <svg viewBox="0 0 24 24" class="ico"><path d="M12 4v12M7 11l5 5 5-5M4 19h16"/></svg>
+            导出 Excel
+          </a>
+          <a class="btn ghost" id="track-export-csv" href="#" download>
+            <svg viewBox="0 0 24 24" class="ico"><path d="M12 4v12M7 11l5 5 5-5M4 19h16"/></svg>
+            导出 CSV
+          </a>
+        </div>
+      </div>
+
+      <!-- 搜索 -->
+      <form class="track-search" hx-get="/frag/track-files" hx-target="#track-file-list" hx-swap="innerHTML"
+            hx-trigger="input changed delay:250ms">
+        <svg viewBox="0 0 24 24" class="ico"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
+        <input type="search" name="q" placeholder="搜索车牌或车型" autocomplete="off">
+        <input type="hidden" name="f" id="track-search-f" value="{{.SelectedID}}">
+      </form>
+
+      <div id="track-file-list" class="fleet-list">
+        {{template "track-file-list" .}}
+      </div>
+    </aside>
+
+    <!-- 左上角：恢复轨迹文件面板 -->
+    <button class="track-restore" id="track-restore" title="显示轨迹文件" aria-label="显示轨迹文件">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+      <span>轨迹文件</span>
+    </button>
+
+  </div>
+</div>
+
+<script>
+window.haulTrackFileID = {{.SelectedID}};
+function selectTrack(id){
+  document.querySelectorAll('.track-item').forEach(function(el){
+    el.classList.toggle('selected', Number(el.dataset.id)===Number(id));
+  });
+  var f=document.getElementById('track-search-f'); if(f) f.value=id;
+  var x=document.getElementById('track-export-xlsx'); if(x) x.href='/action/track-export?f='+id+'&format=xlsx';
+  var c=document.getElementById('track-export-csv'); if(c) c.href='/action/track-export?f='+id+'&format=csv';
+  htmx.ajax('GET','/frag/track-detail?f='+id,{target:'#track-detail',swap:'innerHTML'});
+  if(window.haulTrack) window.haulTrack.load(id);
+}
+document.addEventListener('DOMContentLoaded', function(){
+  var id=window.haulTrackFileID;
+  var x=document.getElementById('track-export-xlsx'); if(x) x.href='/action/track-export?f='+id+'&format=xlsx';
+  var c=document.getElementById('track-export-csv'); if(c) c.href='/action/track-export?f='+id+'&format=csv';
+  var btn=document.getElementById('track-choose');
+  var inp=document.getElementById('track-files');
+  if(btn&&inp){
+    btn.addEventListener('click', function(){ inp.click(); });
+    inp.addEventListener('change', function(){
+      if(inp.files && inp.files.length){ htmx.trigger('#track-upload-form','submit'); }
+    });
+  }
+
+  // 轨迹文件面板：隐藏 / 恢复
+  var body=document.getElementById('track-body');
+  var collapse=document.getElementById('track-collapse');
+  var restore=document.getElementById('track-restore');
+  function setHidden(v){
+    if(!body) return;
+    body.classList.toggle('panel-hidden', v);
+    try{ localStorage.setItem('haul.trackPanelHidden', v ? '1' : '0'); }catch(e){}
+    // 面板动画结束后只让地图感知容器尺寸变化，保持视野不动
+    setTimeout(function(){ if(window.haulTrack && window.haulTrack.resize) window.haulTrack.resize(); }, 460);
+  }
+  if(collapse) collapse.addEventListener('click', function(){ setHidden(true); });
+  if(restore) restore.addEventListener('click', function(){ setHidden(false); });
+  // 初始状态：URL 参数 ?panel=hidden 优先，其次读取上次的选择
+  try{
+    var q=new URLSearchParams(location.search).get('panel');
+    var wantHidden = (q==='hidden') ||
+                     (q===null && localStorage.getItem('haul.trackPanelHidden')==='1');
+    if(wantHidden) body.classList.add('panel-hidden');
+  }catch(e){}
+});
+</script>
+{{end}}

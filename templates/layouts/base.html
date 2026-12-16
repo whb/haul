@@ -1,0 +1,143 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{.Title}} · 祥龙物流</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{asset "/static/css/app.css"}}">
+<script>
+  // 尽早恢复侧边栏展开状态，避免页面加载后再展开造成闪烁
+  try { if (localStorage.getItem('haul.rail.expanded') === '1') document.documentElement.classList.add('rail-expanded'); } catch (e) {}
+</script>
+<script src="{{asset "/static/vendor/htmx.min.js"}}"></script>
+{{if or (eq .Page "dashboard") (eq .Page "tracks") (eq .Page "cleaning")}}
+<!-- 高德地图 JS API v2：安全密钥须在脚本加载前设置（生产环境建议改用服务端代理转发） -->
+<script>
+  window._AMapSecurityConfig = {
+    securityJsCode: "917044d07d20ba4310192663b534bbaa"
+  };
+</script>
+<script src="https://webapi.amap.com/maps?v=2.0&key=b2d06f86d3864c447bc68e01d5a9f2fe"></script>
+{{end}}
+{{if eq .Page "dashboard"}}
+<script src="{{asset "/static/js/map.js"}}"></script>
+{{end}}
+{{if eq .Page "tracks"}}
+<script src="{{asset "/static/js/track-snap.js"}}"></script>
+<script src="{{asset "/static/js/track.js"}}"></script>
+{{end}}
+{{if eq .Page "cleaning"}}
+<script src="{{asset "/static/js/cleaning.js"}}"></script>
+{{end}}
+</head>
+<body>
+<div class="app-shell {{.Page}}-shell">
+  <!-- 左侧图标导航：手动展开 / 收起 -->
+  <nav class="rail" id="rail" aria-label="主导航">
+    <a class="rail-logo" href="/" aria-label="祥龙物流首页">
+      <span class="rail-logo-mark">祥</span>
+      <span class="rail-label rail-brand">祥龙物流</span>
+    </a>
+    <div class="rail-divider"></div>
+    <a class="rail-item {{if eq .Page "dashboard"}}active{{end}}" href="/dashboard" title="实时调度" aria-label="实时调度">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+      <span class="rail-label">实时调度</span>
+    </a>
+    <a class="rail-item {{if eq .Page "fleet"}}active{{end}}" href="/fleet" title="车队管理" aria-label="车队管理">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg></span>
+      <span class="rail-label">车队管理</span>
+    </a>
+    <a class="rail-item {{if eq .Page "routes"}}active{{end}}" href="/routes" title="线路管理" aria-label="线路管理">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H14a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h5.5"/></svg></span>
+      <span class="rail-label">线路管理</span>
+    </a>
+    <a class="rail-item {{if eq .Page "stops"}}active{{end}}" href="/stops" title="配送站点" aria-label="配送站点">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+      <span class="rail-label">配送站点</span>
+    </a>
+    <a class="rail-item {{if eq .Page "analytics"}}active{{end}}" href="/analytics" title="数据分析" aria-label="数据分析">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+      <span class="rail-label">数据分析</span>
+    </a>
+    <a class="rail-item {{if eq .Page "tracks"}}active{{end}}" href="/tracks" title="车辆轨迹" aria-label="车辆轨迹">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M12 3a6 6 0 0 1 6 6c0 4.5-6 12-6 12S6 13.5 6 9a6 6 0 0 1 6-6z"/><path d="M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0"/></svg></span>
+      <span class="rail-label">车辆轨迹</span>
+    </a>
+    <a class="rail-item {{if eq .Page "cleaning"}}active{{end}}" href="/cleaning" title="轨迹清洗" aria-label="轨迹清洗">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/><path d="M17 15l2 2 4-4" transform="translate(-2 -1)"/></svg></span>
+      <span class="rail-label">轨迹清洗</span>
+    </a>
+    <a class="rail-item {{if eq .Page "alerts"}}active{{end}}" href="/alerts" title="告警中心" aria-label="告警中心">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9zM10 21h4"/></svg></span>
+      <span class="rail-label">告警中心</span>
+      {{if gt .Stats.OpenAlerts 0}}<i class="rail-dot"></i>{{end}}
+    </a>
+    <div class="rail-spacer"></div>
+    <a class="rail-item {{if eq .Page "settings"}}active{{end}}" href="/settings" title="系统设置" aria-label="系统设置">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span>
+      <span class="rail-label">系统设置</span>
+    </a>
+    <button class="rail-toggle" id="rail-toggle" type="button" aria-controls="rail" aria-expanded="false" title="展开菜单">
+      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M6 17l5-5-5-5M13 17l5-5-5-5"/></svg></span>
+      <span class="rail-label" id="rail-toggle-label">展开菜单</span>
+    </button>
+    <div class="rail-avatar" title="调度员 · 吴海波">
+      <span class="rail-avatar-mark">吴</span>
+      <span class="rail-label rail-user"><b>吴海波</b><small>调度管理员</small></span>
+    </div>
+  </nav>
+
+  <!-- 主内容 -->
+  <main class="main" id="main">
+    {{.Content}}
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script>
+  // 侧边栏仅由用户手动控制展开 / 收起，不再随鼠标悬停或焦点自动切换
+  (function(){
+    var root = document.documentElement;
+    var key = 'haul.rail.expanded';
+    var btn = document.getElementById('rail-toggle');
+    var label = document.getElementById('rail-toggle-label');
+    if (!btn) return;
+    function sync(){
+      var open = root.classList.contains('rail-expanded');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.title = open ? '收起菜单' : '展开菜单';
+      if (label) label.textContent = open ? '收起菜单' : '展开菜单';
+    }
+    btn.addEventListener('click', function(){
+      var open = !root.classList.contains('rail-expanded');
+      root.classList.toggle('rail-expanded', open);
+      try { localStorage.setItem(key, open ? '1' : '0'); } catch (e) {}
+      sync();
+    });
+    sync();
+  })();
+  function initPage(){
+    document.querySelectorAll('[data-title]').forEach(function(el){ el.title = el.getAttribute('data-title'); });
+  }
+  document.body.addEventListener('htmx:responseError', function(e){
+    console.warn('htmx error', e.detail);
+  });
+  // HX-Trigger 头按 ISO-8859-1 传输，后端已做百分号编码，这里还原中文
+  function decodeToast(v){
+    if (typeof v !== 'string') return v;
+    try { return decodeURIComponent(v); } catch(e){ return v; }
+  }
+  document.addEventListener('toast', function(e){
+    var t=document.getElementById('toast');
+    var msg = (e.detail && (e.detail.toast||e.detail.value)) || '完成';
+    t.textContent = decodeToast(msg);
+    t.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer=setTimeout(function(){t.classList.remove('show')},2600);
+  });
+  </script>
+</div>
+</body>
+</html>{{end}}

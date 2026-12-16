@@ -1,0 +1,43 @@
+{{define "analytics"}}
+<div class="page">
+  <div class="page-head">
+    <div><h1>数据分析</h1><p>车队运营概览 · 今日</p></div>
+    <div class="page-actions"><button class="btn ghost" onclick="location='/dashboard'">实时地图</button></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span>准时率</span><b>{{.Stats.OnTimePct}}%</b><small>↑ 较昨日 3.2%</small></div>
+    <div class="kpi"><span>已送达</span><b>{{.Stats.Delivered}}</b><small>计划 {{.Stats.Planned}} 个站点</small></div>
+    <div class="kpi warn"><span>平均延误</span><b>{{.Stats.AvgDelayMin}} 分</b><small>延误车辆平均</small></div>
+    <div class="kpi"><span>进行中线路</span><b>{{.Stats.ActiveRoutes}}</b><small>实时调度</small></div>
+  </div>
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head"><h3>分时配送量</h3><span>今日 · 每小时完成数</span></div>
+      <div class="chart">
+        {{$hs := list 22 38 55 72 88 95 80 64 48 32 20}}
+        {{range $i,$h := (list 8 9 10 11 12 13 14 15 16 17 18)}}
+        <div class="bar-col"><i style="height:{{index $hs $i}}%"></i><span>{{$h}}</span></div>
+        {{end}}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>车队状态</h3><span>{{.Stats.TotalVehicles}} 辆车</span></div>
+      <div class="donut"><b>{{.Stats.TotalVehicles}}</b></div>
+      <div class="legend-list">
+        <div><i style="background:#2F7D5B"></i>行驶中 <b style="margin-left:auto">{{.Stats.Moving}}</b></div>
+        <div><i style="background:#E58B2A"></i>延误 <b style="margin-left:auto">{{.Stats.Delayed}}</b></div>
+        <div><i style="background:#8E8C84"></i>空闲 <b style="margin-left:auto">{{.Stats.Idle}}</b></div>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="card-head"><h3>线路表现</h3><span>各线路完成度</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>线路</th><th>车辆</th><th>状态</th><th>进度</th><th>站点</th><th>里程</th></tr></thead>
+      <tbody>{{range .Routes}}
+      <tr><td><b>{{.Code}}</b><br><span style="font-size:9.5px;color:#9A9D96">{{.Name}}</span></td><td>{{.VehicleCode}}</td><td><span class="badge {{statusClass .Status}}">{{statusLabel .Status}}</span></td><td><span class="mini-bar"><i style="width:{{.Progress}}%"></i></span> {{.Progress}}%</td><td>{{.StopsDone}}/{{.StopsTotal}}</td><td>{{fnum .DistanceKm}} 公里</td></tr>
+      {{end}}</tbody>
+    </table></div>
+  </div>
+</div>
+{{end}}

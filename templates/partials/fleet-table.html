@@ -1,0 +1,23 @@
+{{define "fleet-table"}}
+<div class="table-wrap"><table>
+<thead><tr><th>车辆</th><th>司机</th><th>状态</th><th>载重</th><th>油量</th><th>车速</th><th>线路</th><th>预计到达</th><th></th></tr></thead>
+<tbody>
+{{range .Vehicles}}
+<tr>
+  <td><b>{{.Code}}</b><br><span style="font-size:9.5px;color:#9A9D96">{{.Model}} · {{.Plate}}</span></td>
+  <td><div class="row-avatar"><span class="avatar" style="background:{{.Driver.AvatarBg}}">{{.Driver.Avatar}}</span>{{.Driver.Name}}</div></td>
+  <td><span class="badge {{statusClass .Status}}">{{statusLabel .Status}}</span></td>
+  <td>{{.LoadPct}}%<span class="mini-bar"><i style="width:{{.LoadPct}}%"></i></span></td>
+  <td>{{.FuelPct}}%</td>
+  <td>{{.SpeedKmh}} 公里/时</td>
+  <td>{{.Route.Code}}</td>
+  <td>{{.ETA}}</td>
+  <td><button class="link-like" onclick="location='/dashboard?v={{.ID}}'">追踪</button>
+      <form hx-post="/action/delete-vehicle" hx-target="#fleet-table" hx-swap="innerHTML" style="display:inline">
+        <input type="hidden" name="id" value="{{.ID}}"><button class="link-like" style="color:#B82F13">删除</button>
+      </form>
+  </td>
+</tr>
+{{end}}
+</tbody></table></div>
+{{end}}

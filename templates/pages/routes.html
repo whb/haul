@@ -1,0 +1,30 @@
+{{define "routes"}}
+<div class="page">
+  <div class="page-head">
+    <div><h1>线路管理</h1><p>{{.Stats.ActiveRoutes}} 条进行中线路 · 今日调度看板</p></div>
+    <div class="page-actions">
+      <button class="btn primary" hx-on:click="document.getElementById('new-route').classList.toggle('open')">+ 新增线路</button>
+    </div>
+  </div>
+  <div class="card" id="new-route" style="display:none;margin-bottom:16px">
+    <div class="card-head"><h3>新增线路</h3></div>
+    <form class="form-grid" hx-post="/action/save-route" hx-target="#route-table" hx-swap="innerHTML" hx-on::after-request="this.reset()">
+      <div class="field"><label>线路编号</label><input name="code" placeholder="线路 N13" required></div>
+      <div class="field"><label>线路名称</label><input name="name" placeholder="国贸配送环线"></div>
+      <div class="field"><label>车辆 ID</label><input name="vehicle_id" type="number" value="1" min="1"></div>
+      <div class="field"><label>状态</label><select name="status"><option value="planned">计划中</option><option value="active">进行中</option><option value="completed">已完成</option></select></div>
+      <div class="field full"><button type="submit" class="btn primary">保存线路</button></div>
+    </form>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>线路列表</h3><span>点击线路查看站点</span></div>
+    <div class="two-col">
+      <div id="route-table">{{template "route-table" .}}</div>
+      <div class="card" style="box-shadow:none;background:#F5F6F8;padding:14px">
+        <div class="card-head"><h3>线路详情</h3></div>
+        <div id="route-detail"><div class="empty-card">选择一条线路查看站点时间线。</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}

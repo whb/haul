@@ -1,0 +1,7 @@
+{{define "top-stats"}}
+<div class="stat-pill"><span class="stat-label">准时率</span><b class="stat-value ok">{{.Stats.OnTimePct}}%</b></div>
+<div class="stat-sep"></div>
+<div class="stat-pill"><span class="stat-label">已送达</span><b class="stat-value">{{.Stats.Delivered}} <span class="dim">/ {{.Stats.Planned}}</span></b></div>
+<div class="stat-sep"></div>
+<div class="stat-pill"><span class="stat-label">平均延误</span><b class="stat-value warn">{{.Stats.AvgDelayMin}} 分钟</b></div>
+{{end}}

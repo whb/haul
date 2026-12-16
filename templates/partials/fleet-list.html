@@ -1,0 +1,15 @@
+{{define "fleet-list"}}
+{{range .Vehicles}}
+<button class="fleet-item {{if eq $.SelectedID .ID}}selected{{end}}" data-id="{{.ID}}" onclick="selectVehicle({{.ID}})">
+  <span class="avatar" style="background:{{.Driver.AvatarBg}}">{{.Driver.Avatar}}</span>
+  <span class="fleet-info">
+    <span class="fleet-row1"><b>{{.Code}}</b><span class="fleet-time">{{.ETA}}</span></span>
+    <span class="fleet-row2"><span class="fleet-driver">{{.Driver.Name}}</span><span class="status-badge {{statusClass .Status}}">{{statusLabel .Status}}</span></span>
+    <span class="progress-track"><i style="width:{{pct .StopsDone .StopsTotal}}%"></i></span>
+    <span class="fleet-row3">{{.StopsDone}}/{{.StopsTotal}} 站 {{if gt .DelayMin 0}}<em>+{{.DelayMin}} 分钟</em>{{end}}</span>
+  </span>
+</button>
+{{else}}
+<div class="empty-state">没有符合条件的车辆。</div>
+{{end}}
+{{end}}

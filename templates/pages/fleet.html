@@ -1,0 +1,34 @@
+{{define "fleet"}}
+<div class="page">
+  <div class="page-head">
+    <div><h1>车队管理</h1><p>共 {{.Stats.TotalVehicles}} 辆车 · {{.Stats.Moving}} 辆行驶中 · {{.Stats.Delayed}} 辆延误</p></div>
+    <div class="page-actions">
+      <button class="btn ghost" onclick="location='/dashboard'">实时地图</button>
+      <button class="btn primary" hx-on:click="document.getElementById('new-vehicle').classList.toggle('open')">+ 新增车辆</button>
+    </div>
+  </div>
+
+  <div class="card" id="new-vehicle" style="display:none;margin-bottom:16px">
+    <div class="card-head"><h3>新增车辆</h3></div>
+    <form class="form-grid" hx-post="/action/save-vehicle" hx-target="#fleet-table" hx-swap="innerHTML" hx-on::after-request="this.reset()">
+      <div class="field"><label>编号</label><input name="code" placeholder="VAN-300" required></div>
+      <div class="field"><label>车型</label><input name="model" placeholder="福特全顺" required></div>
+      <div class="field"><label>车牌</label><input name="plate" placeholder="京A·12345"></div>
+      <div class="field"><label>状态</label><select name="status"><option value="idle">空闲</option><option value="moving">行驶中</option><option value="delayed">延误</option></select></div>
+      <div class="field full"><button type="submit" class="btn primary">保存车辆</button></div>
+    </form>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><span>车辆总数</span><b>{{.Stats.TotalVehicles}}</b><small>全部场站</small></div>
+    <div class="kpi"><span>行驶中</span><b>{{.Stats.Moving}}</b><small>实时定位中</small></div>
+    <div class="kpi warn"><span>延误</span><b>{{.Stats.Delayed}}</b><small>需要关注</small></div>
+    <div class="kpi"><span>空闲</span><b>{{.Stats.Idle}}</b><small>可调度</small></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>全部车辆</h3><span>{{.Stats.TotalVehicles}} 条记录</span></div>
+    <div id="fleet-table">{{template "fleet-table" .}}</div>
+  </div>
+</div>
+{{end}}

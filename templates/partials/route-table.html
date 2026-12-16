@@ -1,0 +1,18 @@
+{{define "route-table"}}
+<div class="table-wrap"><table>
+<thead><tr><th>线路</th><th>车辆</th><th>状态</th><th>进度</th><th>站点</th><th>预计到达</th><th>里程</th><th></th></tr></thead>
+<tbody>
+{{range .Routes}}
+<tr>
+  <td><b>{{.Code}}</b><br><span style="font-size:9.5px;color:#9A9D96">{{.Name}}</span></td>
+  <td>{{.VehicleCode}}</td>
+  <td><span class="badge {{statusClass .Status}}">{{statusLabel .Status}}</span></td>
+  <td><span class="mini-bar"><i style="width:{{.Progress}}%"></i></span> {{.Progress}}%</td>
+  <td>{{.StopsDone}}/{{.StopsTotal}}</td>
+  <td>{{.ETA}}</td>
+  <td>{{fnum .DistanceKm}} 公里</td>
+  <td><button class="link-like" hx-get="/frag/route-detail?id={{.ID}}" hx-target="#route-detail" hx-swap="innerHTML" hx-on:click="document.querySelectorAll('#route-table tr').forEach(r=>r.style.background='');this.closest('tr').style.background='#FDECEE'">查看</button></td>
+</tr>
+{{end}}
+</tbody></table></div>
+{{end}}

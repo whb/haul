@@ -1,0 +1,70 @@
+{{define "vehicle-detail"}}
+<div class="detail-head">
+  <div class="detail-title">
+    <h2>{{.Vehicle.Code}}</h2>
+    <span class="mini-badge {{statusClass .Vehicle.Status}}">{{statusLabel .Vehicle.Status}}</span>
+  </div>
+  <button class="icon-btn small" title="关闭面板" aria-label="关闭面板" onclick="document.getElementById('detail-panel').classList.add('collapsed')">
+    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+</div>
+<div class="detail-sub">{{.Vehicle.Model}} · {{.Vehicle.Route.Code}} · 载重 {{.Vehicle.LoadPct}}%</div>
+
+<div class="driver-card">
+  <span class="avatar lg" style="background:{{.Vehicle.Driver.AvatarBg}}">{{.Vehicle.Driver.Avatar}}</span>
+  <div class="driver-meta"><b>{{.Vehicle.Driver.Name}}</b><span>司机 · 在职</span></div>
+  <div class="driver-actions">
+    <button class="icon-btn small" title="呼叫司机" aria-label="呼叫司机"><svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"/></svg></button>
+    <button class="icon-btn small" title="给司机发消息" aria-label="给司机发消息" hx-on:click="document.getElementById('msg-input').focus()"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>
+  </div>
+</div>
+
+<div class="next-stop">
+  <div class="next-row"><span>下一站</span><b>{{.Vehicle.ETA}}</b></div>
+  <h3>{{with index .Stops 3}}{{.Name}}{{else}}中关村药房{{end}}</h3>
+  <div class="next-addr">{{with index .Stops 3}}{{.Address}} · {{.Parcels}} 件{{else}}中关村大街27号 · 2 件{{end}}</div>
+  <div class="next-eta">预计到达 {{.Vehicle.ETA}}</div>
+  <div class="segmented"><i></i><i></i><i></i><i class="on"></i><i></i></div>
+</div>
+
+<div class="metric-grid">
+  <div class="metric"><span>载重</span><b>{{.Vehicle.LoadPct}}%</b><i class="bar"><em style="width:{{.Vehicle.LoadPct}}%"></em></i></div>
+  <div class="metric"><span>车速</span><b>{{.Vehicle.SpeedKmh}} 公里/时</b><i class="bar"><em style="width:{{mul .Vehicle.SpeedKmh 2}}%"></em></i></div>
+  <div class="metric"><span>油量</span><b>{{.Vehicle.FuelPct}}%</b><i class="bar"><em style="width:{{.Vehicle.FuelPct}}%"></em></i></div>
+</div>
+
+<div class="stops-head"><h4>站点</h4><span>已完成 {{.Vehicle.StopsDone}} / {{.Vehicle.StopsTotal}}</span></div>
+<div class="stops-timeline">
+  {{range .Stops}}
+  <div class="stop-item {{.Status}} {{if eq .Seq 4}}current{{end}}">
+    <span class="tl-node"><i></i></span>
+    <div class="stop-main">
+      <b>{{.Name}}</b>
+      <span>{{.Note}} {{if eq .Status "pending"}}· {{.Parcels}} 件{{end}}</span>
+    </div>
+    <span class="stop-time {{if eq .Status "pending"}}future{{end}}">{{.ETA}}</span>
+    {{if eq .Status "pending"}}
+    <form class="stop-action" hx-post="/action/mark-stop" hx-target="#detail-panel" hx-swap="innerHTML">
+      <input type="hidden" name="stop_id" value="{{.ID}}"><input type="hidden" name="status" value="delivered">
+      <button type="submit" title="标记已送达">✓</button>
+    </form>
+    {{end}}
+  </div>
+  {{end}}
+</div>
+
+<div class="detail-actions">
+  <form class="msg-form" hx-post="/action/message" hx-target="#conversation" hx-swap="innerHTML" hx-on::after-request="this.reset()">
+    <input type="hidden" name="vehicle_id" value="{{.Vehicle.ID}}">
+    <input id="msg-input" name="text" placeholder="给司机发消息…" autocomplete="off">
+    <button type="submit" class="btn primary">发送</button>
+  </form>
+  <div id="conversation" class="conversation">
+    {{template "conversation" .}}
+  </div>
+  <form hx-post="/action/reroute" hx-target="#detail-panel" hx-swap="innerHTML">
+    <input type="hidden" name="vehicle_id" value="{{.Vehicle.ID}}">
+    <button type="submit" class="btn ghost wide">重新规划线路</button>
+  </form>
+</div>
+{{end}}

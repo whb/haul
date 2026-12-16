@@ -1,0 +1,19 @@
+{{define "track-detail"}}
+{{if .TrackFile.ID}}
+<div class="track-detail-head">
+  <div class="td-title">
+    <h2>{{.TrackFile.Plate}}</h2>
+    <span>{{.TrackFile.Customer}}</span>
+  </div>
+</div>
+
+<!-- 统计 -->
+<div class="track-metrics">
+  <div><span>定位点</span><b>{{num .TrackFile.CleanPointCount}}</b></div>
+  <div><span>里程</span><b>{{km .TrackFile.DistanceKm}}</b><small>公里</small></div>
+  <div><span>最高速度</span><b>{{.TrackFile.MaxSpeed}}</b><small>公里/时</small></div>
+</div>
+{{else}}
+<div class="empty-state">请选择左侧轨迹文件</div>
+{{end}}
+{{end}}

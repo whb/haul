@@ -1,0 +1,21 @@
+{{define "alert-list"}}
+{{range .Alerts}}
+<div class="alert-item {{if .Resolved}}resolved{{end}}">
+  <span class="alert-icon {{.Severity}}">
+    <svg viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+  </span>
+  <div class="alert-body">
+    <b>{{.Title}}</b> <span class="badge {{.Severity}}">{{.Vehicle}}</span>
+    <p>{{.Message}}</p>
+    <time>{{.CreatedAt}}</time>
+  </div>
+  {{if not .Resolved}}
+  <form hx-post="/action/resolve-alert" hx-target="#alert-list" hx-swap="innerHTML">
+    <input type="hidden" name="id" value="{{.ID}}"><button type="submit" class="btn ghost" style="padding:5px 10px;font-size:9.5px">处理</button>
+  </form>
+  {{end}}
+</div>
+{{else}}
+<div class="empty-card">一切正常，暂无告警。</div>
+{{end}}
+{{end}}

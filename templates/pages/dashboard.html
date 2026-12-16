@@ -1,0 +1,88 @@
+{{define "dashboard"}}
+<div class="dash">
+  <!-- 顶部栏 -->
+  <header class="topbar">
+    <form class="searchbox" hx-get="/frag/fleet-list" hx-target="#fleet-list" hx-swap="innerHTML" hx-trigger="input changed delay:250ms">
+      <svg viewBox="0 0 24 24" class="ico"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
+      <input type="search" name="q" placeholder="搜索车辆、司机、站点" autocomplete="off">
+      <kbd>⌘K</kbd>
+      <div class="search-results" id="search-results" hidden></div>
+    </form>
+
+    <div class="top-stats" id="top-stats" hx-get="/frag/top-stats" hx-trigger="every 20s" hx-swap="innerHTML">
+      {{template "top-stats" .}}
+    </div>
+
+    <div class="top-right">
+      <div class="live-chip"><span class="live-dot"></span><span>实时</span><b>{{.DateLabel}}</b></div>
+      <button class="icon-btn" title="地图图层" aria-label="地图图层">
+        <svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg>
+      </button>
+      <button class="icon-btn" title="告警" hx-get="/alerts" hx-trigger="click" hx-on:click="window.location='/alerts'" aria-label="告警">
+        <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9zM10 21h4"/></svg>
+        {{if gt .Stats.OpenAlerts 0}}<i class="notif-dot"></i>{{end}}
+      </button>
+    </div>
+  </header>
+
+  <!-- 主体 -->
+  <div class="dash-body">
+    <!-- 左侧车队面板 -->
+    <aside class="fleet-panel">
+      <div class="panel-head">
+        <div><h2>车队</h2><span>{{.Stats.TotalVehicles}} 辆车</span></div>
+        <button class="icon-btn small" title="筛选"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg></button>
+      </div>
+      <div class="filter-tabs">
+        <button class="tab active" hx-get="/frag/fleet-list?filter=all" hx-target="#fleet-list" hx-swap="innerHTML" hx-on:click="setTab(this)">全部 <b>{{.Stats.TotalVehicles}}</b></button>
+        <button class="tab" hx-get="/frag/fleet-list?filter=moving" hx-target="#fleet-list" hx-swap="innerHTML" hx-on:click="setTab(this)">行驶中 <b>{{.Stats.Moving}}</b></button>
+        <button class="tab" hx-get="/frag/fleet-list?filter=delayed" hx-target="#fleet-list" hx-swap="innerHTML" hx-on:click="setTab(this)">延误 <b>{{.Stats.Delayed}}</b></button>
+        <button class="tab" hx-get="/frag/fleet-list?filter=idle" hx-target="#fleet-list" hx-swap="innerHTML" hx-on:click="setTab(this)">空闲 <b>{{.Stats.Idle}}</b></button>
+      </div>
+      <div id="fleet-list" class="fleet-list">
+        {{template "fleet-list" .}}
+      </div>
+    </aside>
+
+    <!-- 中间地图 -->
+    <section class="map-wrap" id="map-wrap">
+      <!-- 高德地图容器 -->
+      <div id="amap" class="amap" aria-label="高德地图实时车队位置"></div>
+      <div id="map-fallback" class="map-fallback" hidden>地图加载失败，请检查网络或密钥配置</div>
+      <div id="map-overlay" class="map-overlay" aria-hidden="true"></div>
+
+      <!-- 图例 -->
+      <div class="map-legend">
+        <span><i class="lg-dot moving"></i>行驶中</span>
+        <span><i class="lg-dot delayed"></i>延误</span>
+        <span><i class="lg-dot idle"></i>空闲</span>
+        <span><i class="lg-line slow"></i>缓行</span>
+        <span><i class="lg-line jam"></i>拥堵</span>
+      </div>
+      <!-- 缩放控件 -->
+      <div class="zoom-controls">
+        <button class="zoom-btn" id="amap-locate" title="定位" aria-label="定位"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></button>
+        <button class="zoom-btn" id="amap-zoom-in" title="放大" aria-label="放大">+</button>
+        <button class="zoom-btn" id="amap-zoom-out" title="缩小" aria-label="缩小">−</button>
+      </div>
+    </section>
+
+    <!-- 右侧车辆详情 -->
+    <aside class="detail-panel" id="detail-panel">
+      {{template "vehicle-detail" .}}
+    </aside>
+  </div>
+</div>
+<script>
+window.haulSelectedID = {{.SelectedID}};
+function setTab(el){
+  document.querySelectorAll('.filter-tabs .tab').forEach(function(t){t.classList.remove('active')});
+  el.classList.add('active');
+}
+function selectVehicle(id){
+  document.querySelectorAll('.fleet-item').forEach(function(el){el.classList.toggle('selected', Number(el.dataset.id)===Number(id))});
+  htmx.ajax('GET','/frag/vehicle-detail?v='+id,{target:'#detail-panel',swap:'innerHTML'});
+  if(window.haulMap) window.haulMap.select(id);
+}
+</script>
+{{end}}
