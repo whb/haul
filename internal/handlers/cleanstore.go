@@ -47,18 +47,34 @@ func rowFromFilePoint(p track.Point) trackRow {
 	}
 }
 
-// cleanInput 把行数据转换为清洗算法输入
+// effectiveTimeStr 取轨迹的有效时间：优先设备时间 device_time，缺失时回退服务器时间 server_time。
+// 源数据中 server_time 存在乱序、重复、回跳等异常，统一以设备时间作为清洗与展示的时间基准。
+func effectiveTimeStr(serverTime, deviceTime string) string {
+	if deviceTime != "" {
+		return deviceTime
+	}
+	return serverTime
+}
+
+// effectiveTime 把有效时间解析为 time.Time
+func effectiveTime(serverTime, deviceTime string) time.Time {
+	s := effectiveTimeStr(serverTime, deviceTime)
+	if s == "" {
+		return time.Time{}
+	}
+	if v, err := time.ParseInLocation(trackTimeLayout, s, time.Local); err == nil {
+		return v
+	}
+	return time.Time{}
+}
+
+// cleanInput 把行数据转换为清洗算法输入（时间基准使用设备时间）
 func cleanInput(rows []trackRow) []track.CleanPoint {
 	out := make([]track.CleanPoint, len(rows))
 	for i, r := range rows {
-		var t time.Time
-		if r.ServerTime != "" {
-			if v, err := time.ParseInLocation(trackTimeLayout, r.ServerTime, time.Local); err == nil {
-				t = v
-			}
-		}
 		out[i] = track.CleanPoint{
-			Lng: r.Lng, Lat: r.Lat, Speed: r.Speed, Odometer: r.Odometer, Time: t,
+			Lng: r.Lng, Lat: r.Lat, Speed: r.Speed, Odometer: r.Odometer,
+			Time: effectiveTime(r.ServerTime, r.DeviceTime),
 		}
 	}
 	return out
@@ -84,9 +100,9 @@ func insertCleanedRows(tx *sql.Tx, fileID int64, rows []trackRow, rawIDs []int64
 	}
 
 	rmStmt, err := tx.Prepare(`INSERT INTO track_removed_points
-		(file_id, raw_id, raw_seq, plate, server_time, speed, direction, odometer, lng, lat, address,
+		(file_id, raw_id, raw_seq, plate, server_time, device_time, speed, direction, odometer, lng, lat, address,
 		 reason, anchor_raw_seq, anchor_lng, anchor_lat, deviation_m)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		return err
 	}
@@ -102,7 +118,7 @@ func insertCleanedRows(tx *sql.Tx, fileID int64, rows []trackRow, rawIDs []int64
 			anchorLng = rows[rm.AnchorIndex].Lng
 			anchorLat = rows[rm.AnchorIndex].Lat
 		}
-		if _, err := rmStmt.Exec(fileID, rawIDs[rm.Index], rm.Index, r.Plate, r.ServerTime,
+		if _, err := rmStmt.Exec(fileID, rawIDs[rm.Index], rm.Index, r.Plate, r.ServerTime, r.DeviceTime,
 			r.Speed, r.Direction, r.Odometer, r.Lng, r.Lat, r.Address,
 			rm.Reason, rm.AnchorIndex, anchorLng, anchorLat, rm.DistanceM); err != nil {
 			return err
@@ -163,6 +179,7 @@ type TrackRemovedPoint struct {
 	RawSeq     int
 	Plate      string
 	ServerTime string
+	DeviceTime string
 	Speed      int
 	Direction  string
 	Odometer   float64
@@ -176,10 +193,15 @@ type TrackRemovedPoint struct {
 	DeviationM float64
 }
 
+// Time 异常点展示/分组使用的有效时间（设备时间优先）
+func (p TrackRemovedPoint) Time() string {
+	return effectiveTimeStr(p.ServerTime, p.DeviceTime)
+}
+
 // TrackRemovedPoints 读取指定文件被剔除的异常点（按原始顺序）
 func TrackRemovedPoints(fileID int64) ([]TrackRemovedPoint, error) {
 	rows, err := q().Query(`SELECT id, file_id, COALESCE(raw_id,0), COALESCE(raw_seq,0), COALESCE(plate,''),
-		COALESCE(server_time,''), COALESCE(speed,0), COALESCE(direction,''), COALESCE(odometer,0),
+		COALESCE(server_time,''), COALESCE(device_time,''), COALESCE(speed,0), COALESCE(direction,''), COALESCE(odometer,0),
 		lng, lat, COALESCE(address,''), COALESCE(reason,''), COALESCE(anchor_raw_seq,0),
 		COALESCE(anchor_lng,0), COALESCE(anchor_lat,0), COALESCE(deviation_m,0)
 		FROM track_removed_points WHERE file_id=? ORDER BY raw_seq, id`, fileID)
@@ -190,7 +212,7 @@ func TrackRemovedPoints(fileID int64) ([]TrackRemovedPoint, error) {
 	var out []TrackRemovedPoint
 	for rows.Next() {
 		var p TrackRemovedPoint
-		if err := rows.Scan(&p.ID, &p.FileID, &p.RawID, &p.RawSeq, &p.Plate, &p.ServerTime,
+		if err := rows.Scan(&p.ID, &p.FileID, &p.RawID, &p.RawSeq, &p.Plate, &p.ServerTime, &p.DeviceTime,
 			&p.Speed, &p.Direction, &p.Odometer, &p.Lng, &p.Lat, &p.Address,
 			&p.Reason, &p.AnchorSeq, &p.AnchorLng, &p.AnchorLat, &p.DeviationM); err != nil {
 			log.Printf("TrackRemovedPoints scan: %v", err)
@@ -264,6 +286,17 @@ func BackfillTrackCleaning() (int, error) {
 		if err := insertCleanedRows(tx, pf.id, rowsData, rawIDs, cr, time.Now().Format(trackTimeLayout)); err != nil {
 			_ = tx.Rollback()
 			log.Printf("clean backfill %s(%d): write: %v", pf.plate, pf.id, err)
+			continue
+		}
+		// 文件起止时间同步按设备时间重算，保持列表/回放/清洗的时间基准一致
+		if _, err := tx.Exec(`UPDATE track_files SET
+			start_time=COALESCE((SELECT MIN(CASE WHEN COALESCE(device_time,'')<>'' THEN device_time ELSE server_time END)
+				FROM track_points WHERE file_id=?),''),
+			end_time=COALESCE((SELECT MAX(CASE WHEN COALESCE(device_time,'')<>'' THEN device_time ELSE server_time END)
+				FROM track_points WHERE file_id=?),'')
+			WHERE id=?`, pf.id, pf.id, pf.id); err != nil {
+			_ = tx.Rollback()
+			log.Printf("clean backfill %s(%d): refresh time range: %v", pf.plate, pf.id, err)
 			continue
 		}
 		if err := tx.Commit(); err != nil {

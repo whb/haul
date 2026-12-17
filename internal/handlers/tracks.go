@@ -130,7 +130,7 @@ func TrackDataAPI(w http.ResponseWriter, r *http.Request) {
 		sl += lng
 		sa += lat
 		out = append(out, map[string]interface{}{
-			"t": p.ServerTime, "lng": lng, "lat": lat,
+			"t": effectiveTimeStr(p.ServerTime, p.DeviceTime), "lng": lng, "lat": lat,
 			"speed": p.Speed, "dir": p.Direction, "addr": p.Address,
 			"odo": p.Odometer, "state": p.Status, "alarm": p.Alarm,
 		})

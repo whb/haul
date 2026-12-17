@@ -302,7 +302,7 @@ func finalize(f *File) (*File, error) {
 	if len(f.Points) == 0 {
 		return nil, fmt.Errorf("no valid track point in %s", f.SourceName)
 	}
-	// 按服务器时间排序（缺失时间的保持相对顺序排在最后）
+	// 按有效时间（设备时间优先）排序（缺失时间的保持相对顺序排在最后）
 	stableSortPoints(f.Points)
 
 	first := f.Points[0]
@@ -319,15 +319,24 @@ func finalize(f *File) (*File, error) {
 	return f, nil
 }
 
-// stableSortPoints 按时间升序排序，时间相同的保持原顺序
+// effectiveTime 轨迹点的有效时间：优先设备时间，缺失时回退服务器时间。
+// 源数据里 server_time 可能乱序/重复，统一以 device_time 作为时间基准。
+func effectiveTime(p Point) time.Time {
+	if !p.DeviceTime.IsZero() {
+		return p.DeviceTime
+	}
+	return p.ServerTime
+}
+
+// stableSortPoints 按有效时间升序排序，时间相同的保持原顺序
 func stableSortPoints(pts []Point) {
 	for i := 1; i < len(pts); i++ {
 		for j := i; j > 0; j-- {
 			a, b := pts[j-1], pts[j]
-			if a.ServerTime.IsZero() || b.ServerTime.IsZero() {
+			if a.ServerTime.IsZero() && a.DeviceTime.IsZero() || b.ServerTime.IsZero() && b.DeviceTime.IsZero() {
 				break
 			}
-			if b.ServerTime.Before(a.ServerTime) {
+			if effectiveTime(b).Before(effectiveTime(a)) {
 				pts[j-1], pts[j] = pts[j], pts[j-1]
 				continue
 			}
@@ -349,14 +358,15 @@ type Stats struct {
 func Summarize(f *File) Stats {
 	st := Stats{PointCount: len(f.Points)}
 	for i, p := range f.Points {
-		if p.ServerTime.IsZero() {
+		t := effectiveTime(p)
+		if t.IsZero() {
 			continue
 		}
-		if st.Start.IsZero() || p.ServerTime.Before(st.Start) {
-			st.Start = p.ServerTime
+		if st.Start.IsZero() || t.Before(st.Start) {
+			st.Start = t
 		}
-		if st.End.IsZero() || p.ServerTime.After(st.End) {
-			st.End = p.ServerTime
+		if st.End.IsZero() || t.After(st.End) {
+			st.End = t
 		}
 		if p.Speed > st.MaxSpeed {
 			st.MaxSpeed = p.Speed

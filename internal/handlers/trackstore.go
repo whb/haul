@@ -104,7 +104,8 @@ func TrackRawPoints(fileID int64) ([]TrackPoint, error) {
 	rows, err := q().Query(`SELECT id, file_id, COALESCE(seq,0), plate, COALESCE(server_time,''), COALESCE(device_time,''),
 		COALESCE(speed,0), COALESCE(direction,''), COALESCE(odometer,0), lng, lat,
 		COALESCE(address,''), COALESCE(status,''), COALESCE(alarm,'')
-		FROM track_points WHERE file_id=? ORDER BY server_time, id`, fileID)
+		FROM track_points WHERE file_id=?
+		ORDER BY CASE WHEN COALESCE(device_time,'')<>'' THEN device_time ELSE server_time END, id`, fileID)
 	if err != nil {
 		return nil, err
 	}
@@ -287,8 +288,9 @@ type DayBucket struct {
 
 // TrackDaily 按天聚合轨迹点数量
 func TrackDaily(fileID int64) []DayBucket {
-	query := `SELECT substr(server_time,1,10) AS d, COUNT(*) FROM track_points
-		WHERE server_time<>''`
+	query := `SELECT substr(CASE WHEN COALESCE(device_time,'')<>'' THEN device_time ELSE server_time END,1,10) AS d, COUNT(*)
+		FROM track_points
+		WHERE COALESCE(NULLIF(device_time,''), server_time, '')<>''`
 	args := []interface{}{}
 	if fileID > 0 {
 		query += ` AND file_id=?`

@@ -6,7 +6,9 @@ import (
 )
 
 // CleanVersion 清洗算法版本。算法调整后自增，启动时会自动对旧版本数据重新清洗。
-const CleanVersion = 1
+// v2：排序与时间判定统一改用设备时间 device_time（缺失时回退 server_time），
+// 避免异常的 server_time 乱序/重复导致正常轨迹点被误判为位移跳变。
+const CleanVersion = 2
 
 // 清洗参数（与前端原型验证过的阈值保持一致）
 const (

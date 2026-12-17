@@ -193,6 +193,7 @@ CREATE TABLE IF NOT EXISTS track_removed_points (
   raw_seq INTEGER,
   plate TEXT,
   server_time TEXT,
+  device_time TEXT,
   speed INTEGER DEFAULT 0,
   direction TEXT,
   odometer REAL DEFAULT 0,
@@ -222,6 +223,10 @@ CREATE INDEX IF NOT EXISTS idx_track_removed_file ON track_removed_points(file_i
 		if err := addColumnIfMissing(database, "track_files", c.name, c.def); err != nil {
 			return err
 		}
+	}
+	// 异常点表补充设备时间列（异常段展示/分组使用设备时间）
+	if err := addColumnIfMissing(database, "track_removed_points", "device_time", "TEXT"); err != nil {
+		return err
 	}
 	return nil
 }

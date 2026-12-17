@@ -76,8 +76,8 @@ func sameAnomalyBurst(prev, cur TrackRemovedPoint) bool {
 	if cur.RawSeq == prev.RawSeq+1 {
 		return true
 	}
-	pt, ok1 := parseCleanTime(prev.ServerTime)
-	ct, ok2 := parseCleanTime(cur.ServerTime)
+	pt, ok1 := parseCleanTime(prev.Time())
+	ct, ok2 := parseCleanTime(cur.Time())
 	if ok1 && ok2 {
 		gap := ct.Sub(pt)
 		return gap >= 0 && gap <= cleanSegmentGapSeconds*time.Second
@@ -110,7 +110,7 @@ func buildCleanSegments(removed []TrackRemovedPoint) ([]CleanSegment, CleanReaso
 	for i, run := range runs {
 		seg := CleanSegment{
 			ID: i, StartSeq: run[0].RawSeq, EndSeq: run[len(run)-1].RawSeq, Count: len(run),
-			StartTime: run[0].ServerTime, EndTime: run[len(run)-1].ServerTime,
+			StartTime: run[0].Time(), EndTime: run[len(run)-1].Time(),
 		}
 		reasonCount := map[string]int{}
 		for _, r := range run {
@@ -155,7 +155,7 @@ func representativeMarkers(run []TrackRemovedPoint, conv func(float64, float64) 
 		r := run[idx]
 		x, y := conv(r.Lng, r.Lat)
 		out = append(out, CleanMarker{
-			Seq: r.RawSeq, X: x, Y: y, T: r.ServerTime, Speed: r.Speed,
+			Seq: r.RawSeq, X: x, Y: y, T: r.Time(), Speed: r.Speed,
 			Odo: r.Odometer, Reason: r.Reason, Dev: r.DeviationM,
 		})
 	}
