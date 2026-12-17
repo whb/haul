@@ -48,19 +48,23 @@ func InitTemplates() error {
 			return map[string]string{"departed": "出发", "delivered": "送达", "delayed": "延误", "fuel": "油量",
 				"enroute": "在途", "reroute": "改线", "message": "消息"}[s]
 		},
-		"json":       func(v interface{}) string { b, _ := json.Marshal(v); return string(b) },
-		"list":       func(vals ...int) []int { return vals },
-		"trackrange": FormatTrackRange,
-		"km":         func(f float64) string { return fmt.Sprintf("%.1f", f) },
-		"idx":        func(i int) int { return i + 1 },
-		"plateshort": PlateShort,
-		"slice":      func(vals ...string) []string { return vals },
-		"num":        formatIntComma,
-		"pctOf":      pctOf,
+		"json":        func(v interface{}) string { b, _ := json.Marshal(v); return string(b) },
+		"list":        func(vals ...int) []int { return vals },
+		"trackrange":  FormatTrackRange,
+		"trackgroups": GroupTrackFiles,
+		"km":          func(f float64) string { return fmt.Sprintf("%.1f", f) },
+		"idx":         func(i int) int { return i + 1 },
+		"plateshort":  PlateShort,
+		"slice":       func(vals ...string) []string { return vals },
+		"num":         formatIntComma,
+		"pctOf":       pctOf,
 		"reasonLabel": func(s string) string {
-			return map[string]string{"drift": "往返漂移", "jump": "位移跳变", "odo-back": "里程表倒流"}[s]
+			return map[string]string{"drift": "往返漂移", "jump": "位移跳变", "odo-back": "里程表倒流", "time-empty": "时间为空"}[s]
 		},
 		"clock": func(s string) string {
+			if s == "" {
+				return "—"
+			}
 			if len(s) >= 19 {
 				return s[11:19]
 			}

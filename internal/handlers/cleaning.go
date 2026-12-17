@@ -39,9 +39,10 @@ type CleanMarker struct {
 
 // CleanReasonCounts 异常原因计数
 type CleanReasonCounts struct {
-	Drift   int `json:"drift"`
-	Jump    int `json:"jump"`
-	OdoBack int `json:"odoBack"`
+	Drift     int `json:"drift"`
+	Jump      int `json:"jump"`
+	OdoBack   int `json:"odoBack"`
+	TimeEmpty int `json:"timeEmpty"`
 }
 
 func (c *CleanReasonCounts) add(reason string) {
@@ -52,10 +53,12 @@ func (c *CleanReasonCounts) add(reason string) {
 		c.Jump++
 	case "odo-back":
 		c.OdoBack++
+	case "time-empty":
+		c.TimeEmpty++
 	}
 }
 
-func (c CleanReasonCounts) total() int { return c.Drift + c.Jump + c.OdoBack }
+func (c CleanReasonCounts) total() int { return c.Drift + c.Jump + c.OdoBack + c.TimeEmpty }
 
 // cleanSegmentGapSeconds 同一异常时段的时间间隔阈值：异常点相隔不超过 5 分钟归为同一段
 const cleanSegmentGapSeconds = 300
@@ -415,7 +418,7 @@ func CleanCompareAPI(w http.ResponseWriter, r *http.Request) {
 		"cleanTotal":   len(clean),
 		"removedTotal": len(removed),
 		"reasons": map[string]int{
-			"drift": counts.Drift, "jump": counts.Jump, "odoBack": counts.OdoBack,
+			"drift": counts.Drift, "jump": counts.Jump, "odoBack": counts.OdoBack, "timeEmpty": counts.TimeEmpty,
 		},
 		"cleanedAt": f.CleanedAt,
 		"coord":     map[bool]string{true: "gcj02", false: "wgs84"}[convert],

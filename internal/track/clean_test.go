@@ -106,3 +106,46 @@ func TestCleanReanchor(t *testing.T) {
 		t.Fatalf("tail normal point should be kept, kept=%v removed=%+v", res.KeptIndices, res.Removed)
 	}
 }
+
+// 时间为空：设备时间缺失的点单独标记为 time-empty，不按位移跳变处理
+func TestCleanTimeEmpty(t *testing.T) {
+	t0 := baseTime()
+	pts := []CleanPoint{
+		{Lng: 116.4000, Lat: 39.9000, Speed: 60, Odometer: 100, Time: t0},
+		{Lng: 116.4001, Lat: 39.9000, Speed: 60, Odometer: 100.01}, // 时间为空
+		{Lng: 116.4002, Lat: 39.9000, Speed: 60, Odometer: 100.02, Time: t0.Add(2 * time.Second)},
+		{Lng: 116.4003, Lat: 39.9000, Speed: 60, Odometer: 100.03}, // 时间为空
+	}
+	res := Clean(pts)
+	if len(res.Removed) != 2 {
+		t.Fatalf("expected 2 time-empty removals, got %+v", res.Removed)
+	}
+	for _, rm := range res.Removed {
+		if rm.Reason != ReasonTimeEmpty {
+			t.Fatalf("expected time-empty reason, got %+v", rm)
+		}
+	}
+	if res.Removed[0].Index != 1 || res.Removed[1].Index != 3 {
+		t.Fatalf("unexpected removed indices: %+v", res.Removed)
+	}
+	if len(res.KeptIndices) != 2 || res.KeptIndices[0] != 0 || res.KeptIndices[1] != 2 {
+		t.Fatalf("unexpected kept indices: %v", res.KeptIndices)
+	}
+}
+
+// 首点时间为空：不应作为可信锚点，后续正常点仍按时间连续性判定
+func TestCleanLeadingTimeEmpty(t *testing.T) {
+	t0 := baseTime()
+	pts := []CleanPoint{
+		{Lng: 116.4000, Lat: 39.9000, Speed: 60, Odometer: 100}, // 时间为空
+		{Lng: 116.4001, Lat: 39.9000, Speed: 60, Odometer: 100.1, Time: t0},
+		{Lng: 116.4002, Lat: 39.9000, Speed: 60, Odometer: 100.2, Time: t0.Add(2 * time.Second)},
+	}
+	res := Clean(pts)
+	if len(res.Removed) != 1 || res.Removed[0].Index != 0 || res.Removed[0].Reason != ReasonTimeEmpty {
+		t.Fatalf("expected leading time-empty removal, got %+v", res.Removed)
+	}
+	if len(res.KeptIndices) != 2 || res.KeptIndices[0] != 1 || res.KeptIndices[1] != 2 {
+		t.Fatalf("unexpected kept indices: %v", res.KeptIndices)
+	}
+}

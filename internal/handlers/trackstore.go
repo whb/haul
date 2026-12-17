@@ -105,7 +105,7 @@ func TrackRawPoints(fileID int64) ([]TrackPoint, error) {
 		COALESCE(speed,0), COALESCE(direction,''), COALESCE(odometer,0), lng, lat,
 		COALESCE(address,''), COALESCE(status,''), COALESCE(alarm,'')
 		FROM track_points WHERE file_id=?
-		ORDER BY CASE WHEN COALESCE(device_time,'')<>'' THEN device_time ELSE server_time END, id`, fileID)
+		ORDER BY CASE WHEN COALESCE(device_time,'')<>'' THEN 0 ELSE 1 END, device_time, id`, fileID)
 	if err != nil {
 		return nil, err
 	}
@@ -288,9 +288,9 @@ type DayBucket struct {
 
 // TrackDaily 按天聚合轨迹点数量
 func TrackDaily(fileID int64) []DayBucket {
-	query := `SELECT substr(CASE WHEN COALESCE(device_time,'')<>'' THEN device_time ELSE server_time END,1,10) AS d, COUNT(*)
+	query := `SELECT substr(device_time,1,10) AS d, COUNT(*)
 		FROM track_points
-		WHERE COALESCE(NULLIF(device_time,''), server_time, '')<>''`
+		WHERE COALESCE(device_time,'')<>''`
 	args := []interface{}{}
 	if fileID > 0 {
 		query += ` AND file_id=?`
@@ -346,6 +346,62 @@ func SortTrackFilesByPlate(files []TrackFile) {
 		}
 		return files[i].Plate < files[j].Plate
 	})
+}
+
+// TrackFileGroup 轨迹文件按所属客户（车型）分组
+type TrackFileGroup struct {
+	Customer string
+	Files    []TrackFile
+	Vehicles int
+	Points   int
+	Distance float64
+}
+
+// GroupTrackFiles 把轨迹文件按车型分组：组内按车牌排序，组间按车辆数从多到少排序
+func GroupTrackFiles(files []TrackFile) []TrackFileGroup {
+	idx := map[string]int{}
+	var groups []TrackFileGroup
+	for _, f := range files {
+		name := strings.TrimSpace(f.Customer)
+		if name == "" {
+			name = "未分类"
+		}
+		gi, ok := idx[name]
+		if !ok {
+			gi = len(groups)
+			idx[name] = gi
+			groups = append(groups, TrackFileGroup{Customer: name})
+		}
+		g := &groups[gi]
+		g.Files = append(g.Files, f)
+		g.Points += f.CleanPointCount
+		g.Distance += f.DistanceKm
+	}
+	for i := range groups {
+		g := &groups[i]
+		sort.SliceStable(g.Files, func(a, b int) bool {
+			if g.Files[a].Plate != g.Files[b].Plate {
+				return g.Files[a].Plate < g.Files[b].Plate
+			}
+			return g.Files[a].ID < g.Files[b].ID
+		})
+		plates := map[string]bool{}
+		for _, f := range g.Files {
+			key := f.Plate
+			if key == "" {
+				key = f.SourceName
+			}
+			plates[key] = true
+		}
+		g.Vehicles = len(plates)
+	}
+	sort.SliceStable(groups, func(i, j int) bool {
+		if len(groups[i].Files) != len(groups[j].Files) {
+			return len(groups[i].Files) > len(groups[j].Files)
+		}
+		return groups[i].Customer < groups[j].Customer
+	})
+	return groups
 }
 
 // FormatTrackRange 时间范围友好显示

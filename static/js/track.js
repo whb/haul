@@ -14,6 +14,7 @@
   var carMarker = null;
   var startMarker = null;
   var endMarker = null;
+  var restMarkers = [];     // 长时停车（速度为零超过 2 小时）的休息点标志
 
   var idx = 0;
   var playing = false;
@@ -47,6 +48,8 @@
   var chartGaps = [];
   var dayGroups = [];        // 按本地日期分组：每日采样点（已剔除全天静止日）
   var currentDayKey = null;  // 当前回放点所属日期（图表只画当天）
+  var trackDayStartMs = NaN; // 轨迹日期范围首日 00:00（用于 X / N 天数计算）
+  var trackDayTotal = 0;     // 轨迹日期范围总天数
   var restDayKeys = {};      // 全天速度为零、被图表跳过的日期
   var hasRestDays = false;
   // 时间-速度图配置（来自设置页，localStorage 持久化）
@@ -68,6 +71,10 @@
   var GAP_MIN_MS = 20 * 60 * 1000; // 持续超过 20 分钟才压缩
   var GAP_BRIDGE_MS = 3 * 60 * 1000; // 低速点之间容许的短暂动车间隙
   var GAP_AXIS_MS = 90 * 1000;     // 压缩段在轴上至少保留的宽度（真实毫秒）
+  var restStops = [];              // 长时休息点（同一位置多次休息合并）
+  var REST_STOP_MS = 2 * 60 * 60 * 1000; // 连续零速超过 2 小时视为休息
+  var REST_CLUSTER_M = 500;        // 相距 500 米内的休息视为同一个休息点
+  var REST_ENDPOINT_M = 500;       // 距起点或终点 500 米内的休息不显示标志
   var chartYMax = 100;
   // 曲线纵向留白（百分比），避免 0/max 速度时圆点和气泡贴边被裁切
   var CHART_Y_TOP = 8;
@@ -334,10 +341,65 @@
     }
     return g.items.length > 1 ? pos / (g.items.length - 1) : 0;
   }
+  // 提取连续零速超过 2 小时的休息段，并把相距 500m 内的休息合并为一个休息点
+  function buildRestStops() {
+    restStops = [];
+    if (!points.length) return;
+    var raw = [];
+    var runStart = -1, runEnd = -1, runStartMs = 0, runEndMs = 0;
+    function closeRun() {
+      if (runStart < 0) return;
+      var dur = runEndMs - runStartMs;
+      if (dur > REST_STOP_MS) {
+        raw.push({
+          index: runStart, endIndex: runEnd,
+          startMs: runStartMs, endMs: runEndMs, durationMs: dur,
+          lng: Number(points[runStart].lng), lat: Number(points[runStart].lat)
+        });
+      }
+      runStart = -1;
+    }
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i];
+      var ms = parseTimeMs(p.t);
+      var sp = Number(p.speed) || 0;
+      if (!isNaN(ms) && sp === 0) {
+        if (runStart < 0) { runStart = i; runStartMs = ms; }
+        runEnd = i; runEndMs = ms;
+      } else {
+        closeRun();
+      }
+    }
+    closeRun();
+
+    raw.forEach(function (s) {
+      var near = null;
+      for (var k = 0; k < restStops.length; k++) {
+        var c = restStops[k];
+        var dy = (s.lat - c.lat) * 111320;
+        var dx = (s.lng - c.lng) * 111320 * Math.cos(c.lat * Math.PI / 180);
+        if (Math.sqrt(dx * dx + dy * dy) <= REST_CLUSTER_M) { near = c; break; }
+      }
+      if (near) {
+        near.count++;
+        near.totalMs += s.durationMs;
+        if (s.durationMs > near.maxMs) near.maxMs = s.durationMs;
+        near.periods.push(s);
+      } else {
+        restStops.push({
+          lng: s.lng, lat: s.lat, count: 1,
+          totalMs: s.durationMs, maxMs: s.durationMs, periods: [s]
+        });
+      }
+    });
+  }
+
   function buildDayGroups() {
     dayGroups = [];
     restDayKeys = {};
     hasRestDays = false;
+    trackDayStartMs = NaN;
+    trackDayTotal = 0;
     if (!chartTimes || chartTimes.length !== points.length) return;
     var map = {};
     for (var i = 0; i < points.length; i++) {
@@ -349,6 +411,10 @@
     }
     var all = Object.keys(map).map(function (k) { return map[k]; })
       .sort(function (a, b) { return a.start - b.start; });
+    if (all.length) {
+      trackDayStartMs = all[0].start;
+      trackDayTotal = Math.round((all[all.length - 1].start - all[0].start) / 86400000) + 1;
+    }
     // 全天速度为零（或全程极低）的日期不参与图表，并跳到下一个有速度的日期
     all.forEach(function (g) {
       var moving = 0;
@@ -693,6 +759,7 @@
     chartGaps = [];
     dayGroups = [];
     currentDayKey = null;
+    restStops = [];
     dayAxis = null;
     dayAxisTotal = 0;
     dayGaps = [];
@@ -733,6 +800,7 @@
     clearSpeedChart();
     var n = points.length;
     if (!n) return;
+    buildRestStops();
     var times = new Array(n), mono = true, prev = -Infinity;
     for (var i = 0; i < n; i++) {
       var ms = parseTimeMs(points[i].t);
@@ -886,6 +954,7 @@
     }
     drawFull();
     drawEndpoints();
+    drawRestMarkers();
     // 状态栏只反馈道路吸附状态，不展示任何数据清洗信息
     setSnapStatus(snapOn && snapPath ? '已吸附至道路' : '', snapOn && snapPath ? 'ok' : '');
   }
@@ -1054,6 +1123,8 @@
 
   // 仅清理底图轨迹与起终点；回放折线和车辆标记由 seek 流程管理
   function clearPathOverlays() {
+    if (map) restMarkers.forEach(function (o) { if (o) map.remove(o); });
+    restMarkers = [];
     if (!map) return;
     [fullLine, prevDayLine.line, todayLine.line, startMarker, endMarker].forEach(function (o) {
       if (o) map.remove(o);
@@ -1064,6 +1135,8 @@
   }
 
   function clearOverlays() {
+    if (map) restMarkers.forEach(function (o) { if (o) map.remove(o); });
+    restMarkers = [];
     if (!map) {
       fullLine = passedLine = carMarker = startMarker = endMarker = null;
       prevDayLine.line = todayLine.line = null;
@@ -1177,6 +1250,59 @@
       zIndex: 30
     });
     map.add([startMarker, endMarker]);
+  }
+
+  function restDurationText(ms) {
+    var h = ms / 3600000;
+    if (h >= 1) return (Math.round(h * 10) / 10) + ' 小时';
+    return Math.max(1, Math.round(ms / 60000)) + ' 分钟';
+  }
+
+  function restDateTime(ms) {
+    var d = new Date(ms);
+    function p(v) { return (v < 10 ? '0' : '') + v; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function restStopTitle(c) {
+    if (c.count === 1) {
+      var s = c.periods[0];
+      return '休息 ' + restDurationText(s.durationMs) + ' · ' + restDateTime(s.startMs) + ' ~ ' + restDateTime(s.endMs);
+    }
+    return '休息点 · 累计 ' + restDurationText(c.totalMs) + '（最长 ' + restDurationText(c.maxMs) + '）';
+  }
+
+  function restDistM(a, b) {
+    var dy = (a.lat - b.lat) * 111320;
+    var dx = (a.lng - b.lng) * 111320 * Math.cos(b.lat * Math.PI / 180);
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  // 在休息点轨迹位置上添加"休"小标志；吸附路径可用时贴合到绘制路径
+  function drawRestMarkers() {
+    if (!map || !drawPath.length || !restStops.length) return;
+    var startPt = points[0], endPt = points[points.length - 1];
+    restStops.forEach(function (c) {
+      // 起点/终点附近的休息不显示（多为出发前、到达后的停放）
+      if (startPt && endPt && (restDistM(c, startPt) <= REST_ENDPOINT_M || restDistM(c, endPt) <= REST_ENDPOINT_M)) return;
+      var pos = [c.lng, c.lat];
+      var i = c.periods[0].index;
+      if (snapOn && snapIndex && snapIndex[i] != null) {
+        var cut = cutForPlaybackIndex(i);
+        if (drawPath[cut]) pos = drawPath[cut];
+      } else if (drawPath.length === points.length && drawPath[i]) {
+        pos = drawPath[i];
+      }
+      var marker = new AMap.Marker({
+        position: pos,
+        offset: new AMap.Pixel(-11, -28),
+        content: '<div class="amap-track-rest"><span>休</span></div>',
+        title: restStopTitle(c),
+        zIndex: 28
+      });
+      restMarkers.push(marker);
+    });
+    if (restMarkers.length) map.add(restMarkers);
   }
 
   // 计算轨迹的包围盒与合适缩放级别
@@ -1444,7 +1570,15 @@
   }
 
   function updateInfo(p) {
-    setInfo(p.t || '—', p.addr || '');
+    var timeText = p.t || '—';
+    var ms = parseTimeMs(p.t);
+    if (!isNaN(ms) && trackDayTotal > 0) {
+      var dayNo = Math.round((dayStartOf(ms) - trackDayStartMs) / 86400000) + 1;
+      if (dayNo < 1) dayNo = 1;
+      if (dayNo > trackDayTotal) dayNo = trackDayTotal;
+      timeText = dayNo + ' / ' + trackDayTotal + '  ' + timeText;
+    }
+    setInfo(timeText, p.addr || '');
     var sp = $('tp-speed'); if (sp) sp.textContent = p.speed || 0;
     var dr = $('tp-dir'); if (dr) dr.textContent = p.dir || '—';
     var od = $('tp-odo'); if (od) od.textContent = Number(p.odo || 0).toFixed(1);
@@ -1524,6 +1658,7 @@
           yMax: chartYMax,
           path: (function () { var el = $('tp-chart-current-line'); return el ? el.getAttribute('d').length : 0; })()
         },
+        restStops: restStops.length,
         overlays: map && map.getAllOverlays ? {
           polylines: map.getAllOverlays('polyline').length,
           markers: map.getAllOverlays('marker').length

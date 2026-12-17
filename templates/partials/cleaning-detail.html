@@ -38,6 +38,7 @@
       <span class="reason-chip drift"><i></i>往返漂移 <b>{{.CleanReasons.Drift}}</b></span>
       <span class="reason-chip jump"><i></i>位移跳变 <b>{{.CleanReasons.Jump}}</b></span>
       <span class="reason-chip odo-back"><i></i>里程表倒流 <b>{{.CleanReasons.OdoBack}}</b></span>
+      <span class="reason-chip time-empty"><i></i>时间为空 <b>{{.CleanReasons.TimeEmpty}}</b></span>
     </div>
   </div>
 
@@ -56,7 +57,7 @@
           <b class="clean-seg-reason reason-{{$s.Reason}}">{{reasonLabel $s.Reason}}</b>
           <span class="clean-seg-count">{{$s.Count}} 点</span>
         </span>
-        <span class="clean-seg-time">{{clock $s.StartTime}} → {{clock $s.EndTime}}</span>
+        <span class="clean-seg-time">{{if or $s.StartTime $s.EndTime}}{{clock $s.StartTime}} → {{clock $s.EndTime}}{{else}}时间为空{{end}}</span>
         <span class="clean-seg-meta">最大偏离 {{printf "%.0f" $s.MaxDev}} 米</span>
       </span>
       <svg class="clean-seg-go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>

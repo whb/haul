@@ -683,6 +683,14 @@ td b{font-weight:700}
 .amap-track-end span{font-size:10px;font-weight:700;color:var(--ink);line-height:1}
 .amap-track-end.end{border-color:var(--accent);background:#FDECEE}
 .amap-track-end.end span{color:var(--accent)}
+.amap-track-rest{position:relative;width:22px;height:22px;border-radius:50%;background:#FFF7E6;
+  border:1.5px solid #C87B1E;display:grid;place-items:center;box-shadow:0 2px 7px rgba(34,36,40,.22)}
+.amap-track-rest::after{content:'';position:absolute;left:50%;bottom:-4px;width:6px;height:6px;
+  background:#FFF7E6;border-right:1.5px solid #C87B1E;border-bottom:1.5px solid #C87B1E;
+  transform:translateX(-50%) rotate(45deg)}
+.amap-track-rest span{position:relative;z-index:1;font-size:10px;font-weight:800;color:#A2620A;line-height:1}
+.lg-rest{width:13px;height:13px;border-radius:50%;background:#FFF7E6;border:1px solid #C87B1E;
+  color:#A2620A;font-size:7px;font-weight:800;font-style:normal;display:grid;place-items:center;line-height:1}
 .lg-line.track-full{background:#B9BCC3}
 .lg-line.track-prev{background:#E8A0A5}
 .lg-line.track-today{background:#4A4E57}
@@ -781,6 +789,7 @@ td b{font-weight:700}
 .reason-chip.drift i{background:#D71019}
 .reason-chip.jump i{background:#F59E0B}
 .reason-chip.odo-back i{background:#7C3AED}
+.reason-chip.time-empty i{background:#64748B}
 .reason-chip b{color:var(--ink)}
 
 /* 异常段列表 */
@@ -806,6 +815,7 @@ td b{font-weight:700}
 .clean-seg-reason.reason-drift{color:#B20D15;background:#FCE3E5}
 .clean-seg-reason.reason-jump{color:#A2620A;background:#FCEFD8}
 .clean-seg-reason.reason-odo-back{color:#5B21B6;background:#EFE8FD}
+.clean-seg-reason.reason-time-empty{color:#334155;background:#E2E8F0}
 .clean-seg-count{font-size:9.5px;font-weight:700;color:var(--muted);white-space:nowrap}
 .clean-seg-time{font-size:10.5px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .clean-seg-meta{font-size:9.5px;color:var(--muted)}
@@ -874,3 +884,18 @@ td b{font-weight:700}
 @media (max-width:1280px){
   .clean-body .zoom-controls{right:346px}
 }
+
+/* 轨迹文件按车型分组 */
+.track-group{margin-bottom:2px}
+.track-group-head{
+  list-style:none;display:flex;align-items:center;gap:6px;padding:7px 8px 6px;cursor:pointer;
+  position:sticky;top:0;z-index:2;background:rgba(247,248,249,.96);backdrop-filter:blur(6px);
+  border-radius:8px;user-select:none;
+}
+.track-group-head::-webkit-details-marker{display:none}
+.track-group-head:hover{background:#F0F1F3}
+.track-group-arrow{width:12px;height:12px;flex:0 0 12px;color:var(--muted);transition:transform .16s}
+.track-group[open] .track-group-arrow{transform:rotate(90deg)}
+.track-group-name{font-size:11px;font-weight:700;color:var(--ink-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track-group-meta{margin-left:auto;font-size:10px;font-weight:600;color:var(--muted);white-space:nowrap}
+.track-group-body{display:flex;flex-direction:column;gap:2px}

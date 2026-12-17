@@ -39,7 +39,7 @@
   var DOT_COLOR = '#2563EB';
   var DOT_TARGET = 420;      // 单屏最多渲染蓝点数，超出则按视野抽稀
 
-  var REASON_LABEL = { drift: '往返漂移', jump: '位移跳变', 'odo-back': '里程表倒流' };
+  var REASON_LABEL = { drift: '往返漂移', jump: '位移跳变', 'odo-back': '里程表倒流', 'time-empty': '时间为空' };
 
   function $(id) { return document.getElementById(id); }
 
@@ -348,7 +348,7 @@
     var html =
       '<div class="clean-info-win">' +
         '<div class="ciw-head"><b>异常点</b><span class="ciw-reason">' + esc(REASON_LABEL[r.reason] || r.reason) + '</span></div>' +
-        '<div class="ciw-row"><span>时间</span>' + esc(r.t) + '</div>' +
+        '<div class="ciw-row"><span>时间</span>' + esc(r.t || '—') + '</div>' +
         '<div class="ciw-row"><span>速度</span>' + esc(r.speed) + ' 公里/时</div>' +
         '<div class="ciw-row"><span>里程表</span>' + Number(r.odo || 0).toFixed(1) + ' 公里</div>' +
         '<div class="ciw-row"><span>偏离可信点</span>' + Number(r.dev || 0).toFixed(0) + ' 米</div>' +
@@ -372,7 +372,7 @@
     var html =
       '<div class="clean-info-win">' +
         '<div class="ciw-head"><b>异常段 #' + (seg.id + 1) + '</b><span class="ciw-reason">' + esc(REASON_LABEL[seg.reason] || seg.reason) + '</span></div>' +
-        '<div class="ciw-row"><span>时间</span>' + esc(seg.startTime) + ' → ' + esc(seg.endTime) + '</div>' +
+        '<div class="ciw-row"><span>时间</span>' + ((seg.startTime || seg.endTime) ? esc(seg.startTime || '—') + ' → ' + esc(seg.endTime || '—') : '—') + '</div>' +
         '<div class="ciw-row"><span>异常点</span>' + esc(seg.count) + ' 个</div>' +
         '<div class="ciw-row"><span>最大偏离</span>' + Number(seg.maxDev || 0).toFixed(0) + ' 米</div>' +
       '</div>';

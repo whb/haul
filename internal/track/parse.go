@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -302,7 +303,7 @@ func finalize(f *File) (*File, error) {
 	if len(f.Points) == 0 {
 		return nil, fmt.Errorf("no valid track point in %s", f.SourceName)
 	}
-	// 按有效时间（设备时间优先）排序（缺失时间的保持相对顺序排在最后）
+	// 按设备时间排序（设备时间为空的保持相对顺序排在最后）
 	stableSortPoints(f.Points)
 
 	first := f.Points[0]
@@ -319,30 +320,24 @@ func finalize(f *File) (*File, error) {
 	return f, nil
 }
 
-// effectiveTime 轨迹点的有效时间：优先设备时间，缺失时回退服务器时间。
-// 源数据里 server_time 可能乱序/重复，统一以 device_time 作为时间基准。
+// effectiveTime 轨迹点的有效时间：只使用设备时间 device_time，不再回退服务器时间。
+// 设备时间为空/无法解析的点由清洗环节标记为"时间为空"异常。
 func effectiveTime(p Point) time.Time {
-	if !p.DeviceTime.IsZero() {
-		return p.DeviceTime
-	}
-	return p.ServerTime
+	return p.DeviceTime
 }
 
-// stableSortPoints 按有效时间升序排序，时间相同的保持原顺序
+// stableSortPoints 按设备时间升序排序，时间为空排在最后，时间相同的保持原顺序
 func stableSortPoints(pts []Point) {
-	for i := 1; i < len(pts); i++ {
-		for j := i; j > 0; j-- {
-			a, b := pts[j-1], pts[j]
-			if a.ServerTime.IsZero() && a.DeviceTime.IsZero() || b.ServerTime.IsZero() && b.DeviceTime.IsZero() {
-				break
-			}
-			if effectiveTime(b).Before(effectiveTime(a)) {
-				pts[j-1], pts[j] = pts[j], pts[j-1]
-				continue
-			}
-			break
+	sort.SliceStable(pts, func(i, j int) bool {
+		a, b := pts[i].DeviceTime, pts[j].DeviceTime
+		if a.IsZero() {
+			return false
 		}
-	}
+		if b.IsZero() {
+			return true
+		}
+		return a.Before(b)
+	})
 }
 
 // Stats 轨迹文件统计信息

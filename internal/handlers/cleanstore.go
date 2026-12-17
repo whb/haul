@@ -47,16 +47,13 @@ func rowFromFilePoint(p track.Point) trackRow {
 	}
 }
 
-// effectiveTimeStr 取轨迹的有效时间：优先设备时间 device_time，缺失时回退服务器时间 server_time。
+// effectiveTimeStr 轨迹展示使用的时间：只取设备时间 device_time，缺失时为空，不再回退服务器时间。
 // 源数据中 server_time 存在乱序、重复、回跳等异常，统一以设备时间作为清洗与展示的时间基准。
 func effectiveTimeStr(serverTime, deviceTime string) string {
-	if deviceTime != "" {
-		return deviceTime
-	}
-	return serverTime
+	return deviceTime
 }
 
-// effectiveTime 把有效时间解析为 time.Time
+// effectiveTime 把设备时间解析为 time.Time；为空或格式非法时返回零值
 func effectiveTime(serverTime, deviceTime string) time.Time {
 	s := effectiveTimeStr(serverTime, deviceTime)
 	if s == "" {
@@ -68,7 +65,7 @@ func effectiveTime(serverTime, deviceTime string) time.Time {
 	return time.Time{}
 }
 
-// cleanInput 把行数据转换为清洗算法输入（时间基准使用设备时间）
+// cleanInput 把行数据转换为清洗算法输入（只使用设备时间，缺失时为零值，由算法标记为时间为空）
 func cleanInput(rows []trackRow) []track.CleanPoint {
 	out := make([]track.CleanPoint, len(rows))
 	for i, r := range rows {
@@ -193,7 +190,7 @@ type TrackRemovedPoint struct {
 	DeviationM float64
 }
 
-// Time 异常点展示/分组使用的有效时间（设备时间优先）
+// Time 异常点展示/分组使用的时间（设备时间，缺失时为空）
 func (p TrackRemovedPoint) Time() string {
 	return effectiveTimeStr(p.ServerTime, p.DeviceTime)
 }
@@ -288,12 +285,12 @@ func BackfillTrackCleaning() (int, error) {
 			log.Printf("clean backfill %s(%d): write: %v", pf.plate, pf.id, err)
 			continue
 		}
-		// 文件起止时间同步按设备时间重算，保持列表/回放/清洗的时间基准一致
+		// 文件起止时间按设备时间重算（仅统计设备时间非空的点），列表/回放/清洗基准一致
 		if _, err := tx.Exec(`UPDATE track_files SET
-			start_time=COALESCE((SELECT MIN(CASE WHEN COALESCE(device_time,'')<>'' THEN device_time ELSE server_time END)
-				FROM track_points WHERE file_id=?),''),
-			end_time=COALESCE((SELECT MAX(CASE WHEN COALESCE(device_time,'')<>'' THEN device_time ELSE server_time END)
-				FROM track_points WHERE file_id=?),'')
+			start_time=COALESCE((SELECT MIN(device_time) FROM track_points
+				WHERE file_id=? AND COALESCE(device_time,'')<>''),''),
+			end_time=COALESCE((SELECT MAX(device_time) FROM track_points
+				WHERE file_id=? AND COALESCE(device_time,'')<>''),'')
 			WHERE id=?`, pf.id, pf.id, pf.id); err != nil {
 			_ = tx.Rollback()
 			log.Printf("clean backfill %s(%d): refresh time range: %v", pf.plate, pf.id, err)
