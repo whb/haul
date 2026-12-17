@@ -353,7 +353,7 @@
         '<div class="ciw-row"><span>里程表</span>' + Number(r.odo || 0).toFixed(1) + ' 公里</div>' +
         '<div class="ciw-row"><span>偏离可信点</span>' + Number(r.dev || 0).toFixed(0) + ' 米</div>' +
       '</div>';
-    if (!infoWindow) infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -12), isCustom: false });
+    if (!infoWindow) infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -12), isCustom: false, autoMove: false });
     infoWindow.setContent(html);
     infoWindow.open(map, [r.x, r.y]);
   }
@@ -376,7 +376,7 @@
         '<div class="ciw-row"><span>异常点</span>' + esc(seg.count) + ' 个</div>' +
         '<div class="ciw-row"><span>最大偏离</span>' + Number(seg.maxDev || 0).toFixed(0) + ' 米</div>' +
       '</div>';
-    if (!infoWindow) infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -12), isCustom: false });
+    if (!infoWindow) infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -12), isCustom: false, autoMove: false });
     infoWindow.setContent(html);
     infoWindow.open(map, pos);
   }
@@ -499,7 +499,9 @@
   function focusBox(box, maxZoom) {
     if (!map || !box) return;
     var view = computeViewFromBox(box, { maxZoom: maxZoom || 17 });
-    map.setZoomAndCenter(view.zoom, [view.centerLng, view.centerLat]);
+    // 立即定位（immediately=true）：地图默认动画期间若再次触发缩放（连续点击不同异常段、
+    // 刚 refit 或页面刚加载），新旧动画会互相覆盖/吞掉，导致第一次点击定位不准。
+    map.setZoomAndCenter(view.zoom, [view.centerLng, view.centerLat], true);
   }
 
   function applyView(view) {
@@ -510,7 +512,7 @@
       createdView = null;
       return;
     }
-    map.setZoomAndCenter(view.zoom, [view.centerLng, view.centerLat]);
+    map.setZoomAndCenter(view.zoom, [view.centerLng, view.centerLat], true);
   }
 
   function refit() {
