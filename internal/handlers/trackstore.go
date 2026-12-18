@@ -25,6 +25,9 @@ type TrackFile struct {
 	DistanceKm float64
 	MaxSpeed   int
 
+	// 里程表首末读数差（公里），无里程表数据时为 0
+	OdoDistanceKm float64
+
 	// 行程摘要：起终点地址（优先取清洗后的轨迹点，无清洗结果时回退原始点）
 	StartAddress string
 	EndAddress   string
@@ -94,8 +97,42 @@ func TrackFileByID(id int64) (TrackFile, error) {
 	if err == nil {
 		f.StartAddress = trackEndpointAddress(id, false)
 		f.EndAddress = trackEndpointAddress(id, true)
+		f.OdoDistanceKm = trackOdoDistanceKm(id)
 	}
 	return f, err
+}
+
+// DisplayDistanceKm 展示用里程：优先里程表首末读数差（与回放底部“里程”一致），
+// 无里程表读数时回退为导入时按 GPS 点累计的 distance_km。
+func (f TrackFile) DisplayDistanceKm() float64 {
+	if f.OdoDistanceKm > 0 {
+		return f.OdoDistanceKm
+	}
+	return f.DistanceKm
+}
+
+// trackOdoDistanceKm 里程表首末读数差：优先清洗后的轨迹点，无清洗结果时回退原始点
+func trackOdoDistanceKm(fileID int64) float64 {
+	firstLast := func(table, firstOrder, lastOrder string) (float64, bool) {
+		var first, last float64
+		if err := q().QueryRow(fmt.Sprintf(`SELECT odometer FROM %s WHERE file_id=? ORDER BY %s LIMIT 1`, table, firstOrder), fileID).Scan(&first); err != nil {
+			return 0, false
+		}
+		if err := q().QueryRow(fmt.Sprintf(`SELECT odometer FROM %s WHERE file_id=? ORDER BY %s LIMIT 1`, table, lastOrder), fileID).Scan(&last); err != nil {
+			return 0, false
+		}
+		if last > first {
+			return last - first, true
+		}
+		return 0, false
+	}
+	if d, ok := firstLast("track_points_clean", "raw_seq ASC, id ASC", "raw_seq DESC, id DESC"); ok {
+		return d
+	}
+	if d, ok := firstLast("track_points", "id ASC", "id DESC"); ok {
+		return d
+	}
+	return 0
 }
 
 // trackEndpointAddress 取轨迹起点/终点地址：优先清洗后的轨迹点，无结果时回退原始点

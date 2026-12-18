@@ -39,6 +39,7 @@
   var snapCache = {};
   var drawPath = [];
   var loadSeq = 0;
+  var trackGpsDistance = 0; // 导入时按 GPS 累计的里程，无里程表数据时作为回放里程的回退值
 
   // 时间-速度曲线：横轴与回放进度共用同一时间轴
   // 长时间零速/低速段在轴上压缩（断开），chartAxis 为压缩后的单调轴时间
@@ -983,6 +984,7 @@
         // 切换车辆后，旧请求返回的数据一律丢弃，避免污染当前轨迹
         if (seq !== loadSeq) return;
         points = data.points || [];
+        trackGpsDistance = Number(data.file && (data.file.gpsDistance || data.file.distance)) || 0;
         if (!points.length) {
           if (map) clearOverlays();
           setInfo('该文件没有有效轨迹点', '');
@@ -1346,13 +1348,24 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
 
-  // 休息点对应的累计路程（从轨迹起点到该休息点的里程表差值，公里）
+  // 累计里程：优先里程表首末读数差（与顶栏行程摘要一致）；无里程表数据时按进度折算 GPS 累计里程
+  function travelKmAtPoint(p, pointIdx) {
+    var odoStart = points.length ? (Number(points[0].odo) || 0) : 0;
+    var odoKm = Math.max(0, (Number(p.odo) || 0) - odoStart);
+    if (odoKm > 0) return odoKm;
+    var odoLast = points.length ? (Number(points[points.length - 1].odo) || 0) : 0;
+    if (odoLast > odoStart) return 0; // 有里程表但当前尚未起步
+    if (points.length <= 1 || trackGpsDistance <= 0) return 0;
+    var i = typeof pointIdx === 'number' ? pointIdx : idx;
+    return trackGpsDistance * i / (points.length - 1);
+  }
+
+  // 休息点对应的累计路程（公里）
   function restTravelKm(c) {
     if (!points.length || !c.periods || !c.periods.length) return 0;
-    var odoStart = Number(points[0].odo) || 0;
     var idx = c.periods[0].index;
     var pt = points[idx] || points[0];
-    return Math.max(0, (Number(pt.odo) || 0) - odoStart);
+    return travelKmAtPoint(pt, idx);
   }
 
   function restStopTitle(c, no) {
@@ -1676,8 +1689,7 @@
     }
 
     // 车辆标记：配套文字显示从起点到当前的累计里程（里程表读数差），不再显示速度
-    var odoStart = points.length ? (Number(points[0].odo) || 0) : 0;
-    var odoKm = Math.max(0, (Number(p.odo) || 0) - odoStart).toFixed(1);
+    var odoKm = travelKmAtPoint(p, idx).toFixed(1);
     var content =
       '<div class="amap-car selected moving">' +
         '<span class="amap-pulse"></span><i></i>' +
@@ -1733,8 +1745,7 @@
     // 里程显示本次轨迹从起点到当前的累计路程（里程表差值），不显示车辆总里程
     var od = $('tp-odo');
     if (od) {
-      var odoStart = points.length ? (Number(points[0].odo) || 0) : 0;
-      od.textContent = Math.max(0, (Number(p.odo) || 0) - odoStart).toFixed(1);
+      od.textContent = travelKmAtPoint(p, idx).toFixed(1);
     }
   }
 

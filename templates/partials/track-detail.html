@@ -18,7 +18,7 @@
       <i class="tm-route-end">{{if .TrackFile.EndAddress}}{{shortaddr .TrackFile.EndAddress}}{{else}}—{{end}}</i>
     </b>
   </div>
-  <div><span>里程</span><b>{{km .TrackFile.DistanceKm}}</b><small>公里</small></div>
+  <div title="按里程表首末读数差计算；无里程表数据时按 GPS 轨迹累计"><span>里程</span><b>{{km .TrackFile.DisplayDistanceKm}}</b><small>公里</small></div>
   <div><span title="连续停车超过 2 小时的休息点数量">休息次数</span><b id="ts-rest">—</b></div>
   <div><span>最高车速</span><b>{{.TrackFile.MaxSpeed}}</b><small>公里/时</small></div>
 </div>

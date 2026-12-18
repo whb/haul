@@ -171,7 +171,8 @@ func TrackDataAPI(w http.ResponseWriter, r *http.Request) {
 	renderJSON(w, map[string]interface{}{
 		"file": map[string]interface{}{
 			"id": f.ID, "plate": f.Plate, "customer": f.Customer,
-			"points": f.PointCount, "distance": f.DistanceKm,
+			"points": f.PointCount, "distance": f.DisplayDistanceKm(),
+			"gpsDistance": f.DistanceKm,
 			"start": f.StartTime, "end": f.EndTime, "maxSpeed": f.MaxSpeed,
 		},
 		"total":        len(points),
