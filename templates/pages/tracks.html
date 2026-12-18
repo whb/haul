@@ -27,7 +27,8 @@
         <span><i class="lg-line track-today"></i>当天</span>
         <span><i class="lg-line track-passed"></i>当天已驶过</span>
         <span><i class="lg-dot moving"></i>当前位置</span>
-        <span><i class="lg-rest">休</i>休息超2小时</span>
+        <span><i class="lg-rest"></i>休息超2小时（① 路程）</span>
+        <span><i class="lg-rest-mini">休</i>休息区停车超10分钟</span>
         <i class="legend-sep"></i>
         <button class="snap-toggle" id="tp-snap" type="button" aria-pressed="true" title="切换道路吸附 / 直线连线">
           <svg viewBox="0 0 24 24"><path d="M4 19V7m0 12h16M8 16V9m4 7V6m4 10v-4m4 4v-7"/></svg>
@@ -140,6 +141,7 @@
         <form id="track-upload-form" hx-post="/action/track-import" hx-target="#track-file-list" hx-swap="innerHTML"
               hx-encoding="multipart/form-data" hx-indicator="#track-importing">
           <input type="file" id="track-files" name="files" multiple accept=".xlsx,.xls" hidden>
+          <input type="hidden" name="zero" value="0">
           <button type="button" class="btn primary wide" id="track-choose">
             <svg viewBox="0 0 24 24" class="ico"><path d="M12 16V4M7 9l5-5 5 5M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
             导入轨迹文件
@@ -164,7 +166,16 @@
         <svg viewBox="0 0 24 24" class="ico"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
         <input type="search" name="q" placeholder="搜索车牌或车型" autocomplete="off">
         <input type="hidden" name="f" id="track-search-f" value="{{.SelectedID}}">
+        <input type="hidden" name="zero" value="0">
       </form>
+
+      <!-- 0 公里轨迹显示开关（默认隐藏） -->
+      <label class="track-zero-toggle" title="默认隐藏 0 公里轨迹，打开后显示">
+        <input type="checkbox" id="track-show-zero">
+        <span class="tz-switch" aria-hidden="true"></span>
+        <span class="tz-label">显示 0 公里轨迹</span>
+        <span class="tz-count">{{.TrackSummary.ZeroFiles}} 份</span>
+      </label>
 
       <div id="track-file-list" class="fleet-list">
         {{template "track-file-list" .}}
@@ -225,6 +236,28 @@ document.addEventListener('DOMContentLoaded', function(){
                      (q===null && localStorage.getItem('haul.trackPanelHidden')==='1');
     if(wantHidden) body.classList.add('panel-hidden');
   }catch(e){}
+
+  // 0 公里轨迹显示开关：默认隐藏，切换后按当前搜索条件刷新列表
+  var zeroChk=document.getElementById('track-show-zero');
+  function syncZeroParams(){
+    var val=(zeroChk&&zeroChk.checked)?'1':'0';
+    document.querySelectorAll('input[name="zero"]').forEach(function(el){ el.value=val; });
+  }
+  function reloadTrackList(){
+    var qEl=document.querySelector('.track-search input[name="q"]');
+    var fEl=document.getElementById('track-search-f');
+    var url='/frag/track-files?zero='+(zeroChk&&zeroChk.checked?'1':'0')+
+            '&q='+encodeURIComponent(qEl?qEl.value:'')+
+            '&f='+(fEl?fEl.value:'');
+    if(window.htmx) htmx.ajax('GET', url, {target:'#track-file-list', swap:'innerHTML'});
+  }
+  if(zeroChk){
+    syncZeroParams();
+    zeroChk.addEventListener('change', function(){
+      syncZeroParams();
+      reloadTrackList();
+    });
+  }
 });
 </script>
 {{end}}

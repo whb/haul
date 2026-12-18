@@ -396,7 +396,7 @@
         }
       } catch (e) {}
     });
-    document.querySelectorAll('.clean-seg').forEach(function (el) {
+    document.querySelectorAll('.clean-seg-wrap').forEach(function (el) {
       var on = Number(el.dataset.seg) === selectedSeg;
       el.classList.toggle('selected', on);
       if (on) { try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
@@ -432,6 +432,16 @@
       }
       openSegmentInfo(seg);
     }
+  }
+
+  // 点击异常段右侧 > 展开/收起该段全部异常点明细
+  function toggleSegDetail(i) {
+    var panel = $('clean-seg-detail-' + i);
+    if (!panel) return;
+    var btn = document.querySelector('.clean-seg-toggle[aria-controls="clean-seg-detail-' + i + '"]');
+    var open = panel.hasAttribute('hidden');
+    if (open) panel.removeAttribute('hidden'); else panel.setAttribute('hidden', '');
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   // 供右侧异常段列表调用
@@ -525,6 +535,7 @@
   window.haulClean = {
     load: load,
     focusSegment: focusSegment,
+    toggleSegDetail: toggleSegDetail,
     refit: refit,
     debug: function () {
       return {

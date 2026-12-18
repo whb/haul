@@ -534,6 +534,15 @@ td b{font-weight:700}
 .track-topstats .track-metrics small{font-size:9.5px;margin-left:2px}
 .track-topstats .empty-state{padding:0;font-size:12px}
 
+/* 顶栏行程摘要：时长 / 起点→终点 / 里程 / 休息次数 / 最高车速 */
+.track-topstats .trip-summary{gap:18px;align-items:flex-start;min-width:0}
+.track-topstats .trip-summary>div{min-width:0}
+.track-topstats .trip-summary .tm-route{flex:0 1 auto;max-width:260px}
+.track-topstats .trip-summary .tm-route b{display:flex;align-items:center;gap:5px;min-width:0;font-size:12px;line-height:1.35}
+.track-topstats .trip-summary .tm-route i{display:block;flex:0 1 auto;min-width:0;max-width:118px;font-style:normal;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track-topstats .trip-summary .tm-route em{flex:0 0 auto;font-style:normal;color:var(--muted);font-weight:700}
+
 /* 主体：地图铺满整个区域，左右面板悬浮其上 */
 .track-body{display:block;padding:12px;position:relative}
 .track-body .map-wrap{position:absolute;inset:12px;z-index:1}
@@ -559,6 +568,26 @@ td b{font-weight:700}
 .track-search svg{width:14px;height:14px;color:var(--muted);flex:0 0 14px}
 .track-search input{border:0;outline:0;background:transparent;width:100%;font-size:11.5px}
 .track-avatar{background:var(--ink);font-size:10px}
+/* 0 公里轨迹显示开关 */
+.track-zero-toggle{
+  display:flex;align-items:center;gap:7px;margin:0 12px 8px;padding:6px 9px;
+  border-radius:8px;background:rgba(255,255,255,.72);border:1px solid var(--line);
+  font-size:10.5px;font-weight:600;color:var(--ink-2);cursor:pointer;user-select:none;
+}
+.track-zero-toggle input{position:absolute;opacity:0;pointer-events:none}
+.tz-switch{
+  width:26px;height:15px;flex:0 0 26px;border-radius:8px;background:#D5D7DC;position:relative;
+  transition:background .16s;
+}
+.tz-switch::after{
+  content:'';position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.18);transition:transform .16s;
+}
+.track-zero-toggle input:checked+.tz-switch{background:var(--accent)}
+.track-zero-toggle input:checked+.tz-switch::after{transform:translateX(11px)}
+.track-zero-toggle input:focus-visible+.tz-switch{outline:2px solid rgba(215,16,25,.25);outline-offset:1px}
+.tz-label{min-width:0;white-space:nowrap}
+.tz-count{margin-left:auto;font-size:9.5px;font-weight:700;color:var(--muted);white-space:nowrap}
 
 /* 恢复按钮：面板隐藏后出现在左上角 */
 .track-restore{
@@ -683,13 +712,24 @@ td b{font-weight:700}
 .amap-track-end span{font-size:10px;font-weight:700;color:var(--ink);line-height:1}
 .amap-track-end.end{border-color:var(--accent);background:#FDECEE}
 .amap-track-end.end span{color:var(--accent)}
-.amap-track-rest{position:relative;width:22px;height:22px;border-radius:50%;background:#FFF7E6;
-  border:1.5px solid #C87B1E;display:grid;place-items:center;box-shadow:0 2px 7px rgba(34,36,40,.22)}
+.amap-rest-wrap{position:relative;width:0;height:0}
+.amap-track-rest{position:absolute;left:0;top:0;transform:translate(-50%,calc(-100% - 7px));
+  min-width:22px;height:20px;padding:0 6px;border-radius:10px;background:#FFF7E6;
+  border:1.5px solid #C87B1E;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 7px rgba(34,36,40,.22);white-space:nowrap}
 .amap-track-rest::after{content:'';position:absolute;left:50%;bottom:-4px;width:6px;height:6px;
   background:#FFF7E6;border-right:1.5px solid #C87B1E;border-bottom:1.5px solid #C87B1E;
   transform:translateX(-50%) rotate(45deg)}
-.amap-track-rest span{position:relative;z-index:1;font-size:10px;font-weight:800;color:#A2620A;line-height:1}
-.lg-rest{width:13px;height:13px;border-radius:50%;background:#FFF7E6;border:1px solid #C87B1E;
+.amap-track-rest span{position:relative;z-index:1;font-size:9.5px;font-weight:800;color:#A2620A;line-height:1;
+  font-variant-numeric:tabular-nums}
+.lg-rest{width:9px;height:9px;border-radius:50%;background:#FFF7E6;border:1.5px solid #C87B1E;
+  display:inline-block;flex:0 0 9px}
+.amap-rest-mini-wrap{position:relative;width:0;height:0}
+.amap-rest-mini{position:absolute;left:0;top:0;transform:translate(-50%,calc(-100% - 2px));
+  width:17px;height:17px;border-radius:50%;background:#FFF7E6;border:1.5px solid #C87B1E;
+  color:#A2620A;font-size:9px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 1px 4px rgba(34,36,40,.22)}
+.lg-rest-mini{width:13px;height:13px;border-radius:50%;background:#FFF7E6;border:1px solid #C87B1E;
   color:#A2620A;font-size:7px;font-weight:800;font-style:normal;display:grid;place-items:center;line-height:1}
 .lg-line.track-full{background:#B9BCC3}
 .lg-line.track-prev{background:#E8A0A5}
@@ -797,18 +837,22 @@ td b{font-weight:700}
 .clean-seg-head h3{margin:0;font-size:12px;font-weight:800;letter-spacing:-.2px}
 .clean-seg-head span{font-size:9.5px;color:var(--muted);font-weight:600}
 .clean-seg-list{display:flex;flex-direction:column;gap:5px}
-.clean-seg{
-  display:flex;align-items:center;gap:9px;width:100%;text-align:left;
-  padding:8px 9px;border-radius:11px;background:#fff;border:1px solid transparent;
+.clean-seg-wrap{
+  background:#fff;border:1px solid transparent;border-radius:11px;
   box-shadow:0 2px 8px rgba(34,36,40,.05);transition:background .16s,border-color .16s,box-shadow .16s;
 }
-.clean-seg:hover{background:#FAFAFB;border-color:#E5E6EA}
-.clean-seg.selected{background:#FFF3F4;border-color:#F0B6BA;box-shadow:0 4px 14px rgba(215,16,25,.12)}
+.clean-seg-wrap:hover{background:#FAFAFB;border-color:#E5E6EA}
+.clean-seg-wrap.selected{background:#FFF3F4;border-color:#F0B6BA;box-shadow:0 4px 14px rgba(215,16,25,.12)}
+.clean-seg-row{display:flex;align-items:center;width:100%}
+.clean-seg{
+  display:flex;align-items:center;gap:9px;flex:1;min-width:0;text-align:left;
+  padding:8px 4px 8px 9px;border:0;background:transparent;border-radius:11px 0 0 11px;
+}
 .clean-seg-idx{
   width:22px;height:22px;flex:0 0 22px;border-radius:7px;display:grid;place-items:center;
   background:#F1F2F4;color:#777A82;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;
 }
-.clean-seg.selected .clean-seg-idx{background:var(--accent);color:#fff}
+.clean-seg-wrap.selected .clean-seg-idx{background:var(--accent);color:#fff}
 .clean-seg-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .clean-seg-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .clean-seg-reason{font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px}
@@ -819,8 +863,28 @@ td b{font-weight:700}
 .clean-seg-count{font-size:9.5px;font-weight:700;color:var(--muted);white-space:nowrap}
 .clean-seg-time{font-size:10.5px;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .clean-seg-meta{font-size:9.5px;color:var(--muted)}
-.clean-seg-go{width:13px;height:13px;color:#B5B7BD;flex:0 0 13px}
-.clean-seg.selected .clean-seg-go{color:var(--accent)}
+.clean-seg-toggle{
+  flex:0 0 26px;align-self:stretch;display:grid;place-items:center;padding:0;
+  border:0;background:transparent;border-radius:0 11px 11px 0;cursor:pointer;
+}
+.clean-seg-toggle:hover{background:rgba(34,36,40,.05)}
+.clean-seg-go{width:13px;height:13px;color:#B5B7BD;flex:0 0 13px;transition:transform .16s,color .16s}
+.clean-seg-wrap.selected .clean-seg-go{color:var(--accent)}
+.clean-seg-toggle[aria-expanded="true"] .clean-seg-go{transform:rotate(90deg);color:var(--accent)}
+.clean-seg-detail{padding:0 9px 9px}
+.clean-seg-detail[hidden]{display:none}
+.csd-head{font-size:9.5px;font-weight:700;color:var(--muted);padding:2px 1px 5px}
+.csd-list{display:flex;flex-direction:column;gap:0;background:#fff;border:1px solid #EFE3E4;border-radius:9px;padding:2px 8px}
+.csd-row{display:flex;flex-direction:column;gap:1px;padding:5px 0;border-bottom:1px dashed #F1E7E8}
+.csd-row:last-child{border-bottom:0}
+.csd-line1{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.csd-idx{color:var(--accent);font-weight:700}
+.csd-time{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.csd-dev{margin-left:auto;color:#A2620A;font-weight:700;white-space:nowrap}
+.csd-line2{display:flex;flex-wrap:wrap;gap:1px 8px;font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.csd-reason{color:#8A8D94}
+.csd-coord{color:#6F737B;font-weight:600}
+.csd-addr{font-size:9.5px;color:#8A8D94;line-height:1.4;word-break:break-all}
 .clean-empty-seg{
   display:flex;align-items:center;gap:7px;padding:13px 12px;border-radius:12px;
   background:#EFF7F3;color:#23694D;font-size:11px;font-weight:600;

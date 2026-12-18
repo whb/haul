@@ -51,6 +51,8 @@ func InitTemplates() error {
 		"json":        func(v interface{}) string { b, _ := json.Marshal(v); return string(b) },
 		"list":        func(vals ...int) []int { return vals },
 		"trackrange":  FormatTrackRange,
+		"duration":    formatTripDuration,
+		"shortaddr":   shortAddress,
 		"trackgroups": GroupTrackFiles,
 		"km":          func(f float64) string { return fmt.Sprintf("%.1f", f) },
 		"idx":         func(i int) int { return i + 1 },

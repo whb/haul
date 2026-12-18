@@ -7,11 +7,20 @@
   </div>
 </div>
 
-<!-- 统计 -->
-<div class="track-metrics">
-  <div><span>定位点</span><b>{{num .TrackFile.CleanPointCount}}</b></div>
+<!-- 行程摘要 -->
+<div class="track-metrics trip-summary">
+  <div><span>时长</span><b>{{duration .TrackFile.StartTime .TrackFile.EndTime}}</b></div>
+  <div class="tm-route">
+    <span>起点 → 终点</span>
+    <b title="起点：{{if .TrackFile.StartAddress}}{{.TrackFile.StartAddress}}{{else}}—{{end}}　终点：{{if .TrackFile.EndAddress}}{{.TrackFile.EndAddress}}{{else}}—{{end}}">
+      <i class="tm-route-start">{{if .TrackFile.StartAddress}}{{shortaddr .TrackFile.StartAddress}}{{else}}—{{end}}</i>
+      <em>→</em>
+      <i class="tm-route-end">{{if .TrackFile.EndAddress}}{{shortaddr .TrackFile.EndAddress}}{{else}}—{{end}}</i>
+    </b>
+  </div>
   <div><span>里程</span><b>{{km .TrackFile.DistanceKm}}</b><small>公里</small></div>
-  <div><span>最高速度</span><b>{{.TrackFile.MaxSpeed}}</b><small>公里/时</small></div>
+  <div><span title="连续停车超过 2 小时的休息点数量">休息次数</span><b id="ts-rest">—</b></div>
+  <div><span>最高车速</span><b>{{.TrackFile.MaxSpeed}}</b><small>公里/时</small></div>
 </div>
 {{else}}
 <div class="empty-state">请选择左侧轨迹文件</div>

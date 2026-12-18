@@ -25,6 +25,10 @@ type TrackFile struct {
 	DistanceKm float64
 	MaxSpeed   int
 
+	// 行程摘要：起终点地址（优先取清洗后的轨迹点，无清洗结果时回退原始点）
+	StartAddress string
+	EndAddress   string
+
 	// 清洗统计
 	CleanPointCount int
 	RemovedCount    int
@@ -87,7 +91,66 @@ func TrackFileByID(id int64) (TrackFile, error) {
 		FROM track_files WHERE id=?`, id).Scan(&f.ID, &f.Plate, &f.Customer, &f.DeviceCode, &f.SourceName,
 		&f.ImportedAt, &f.PointCount, &f.StartTime, &f.EndTime, &f.DistanceKm, &f.MaxSpeed,
 		&f.CleanPointCount, &f.RemovedCount, &f.CleanedAt, &f.CleanVersion)
+	if err == nil {
+		f.StartAddress = trackEndpointAddress(id, false)
+		f.EndAddress = trackEndpointAddress(id, true)
+	}
 	return f, err
+}
+
+// trackEndpointAddress 取轨迹起点/终点地址：优先清洗后的轨迹点，无结果时回退原始点
+func trackEndpointAddress(fileID int64, last bool) string {
+	var addr string
+	cleanSQL := `SELECT COALESCE(address,'') FROM track_points_clean WHERE file_id=? ORDER BY raw_seq, id LIMIT 1`
+	if last {
+		cleanSQL = `SELECT COALESCE(address,'') FROM track_points_clean WHERE file_id=? ORDER BY raw_seq DESC, id DESC LIMIT 1`
+	}
+	if err := q().QueryRow(cleanSQL, fileID).Scan(&addr); err == nil {
+		if v := strings.TrimSpace(addr); v != "" {
+			return v
+		}
+	}
+	rawSQL := `SELECT COALESCE(address,'') FROM track_points WHERE file_id=?
+		ORDER BY CASE WHEN COALESCE(device_time,'')<>'' THEN 0 ELSE 1 END, device_time, id LIMIT 1`
+	if last {
+		rawSQL = `SELECT COALESCE(address,'') FROM track_points WHERE file_id=?
+			ORDER BY CASE WHEN COALESCE(device_time,'')<>'' THEN 0 ELSE 1 END, device_time DESC, id DESC LIMIT 1`
+	}
+	if err := q().QueryRow(rawSQL, fileID).Scan(&addr); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(addr)
+}
+
+// formatTripDuration 行程时长：起止设备时间之差，按 天/小时/分钟 展示
+func formatTripDuration(start, end string) string {
+	s, err1 := time.Parse(trackTimeLayout, strings.TrimSpace(start))
+	e, err2 := time.Parse(trackTimeLayout, strings.TrimSpace(end))
+	if err1 != nil || err2 != nil || !e.After(s) {
+		return "—"
+	}
+	totalMin := int(e.Sub(s) / time.Minute)
+	if totalMin < 1 {
+		return "不足1分钟"
+	}
+	days := totalMin / 1440
+	hours := (totalMin % 1440) / 60
+	mins := totalMin % 60
+	var b strings.Builder
+	if days > 0 {
+		fmt.Fprintf(&b, "%d天", days)
+	}
+	if hours > 0 {
+		fmt.Fprintf(&b, "%d小时", hours)
+	}
+	if mins > 0 && days == 0 {
+		if hours > 0 {
+			fmt.Fprintf(&b, "%d分", mins)
+		} else {
+			fmt.Fprintf(&b, "%d分钟", mins)
+		}
+	}
+	return b.String()
 }
 
 // TrackPoints 默认返回清洗后的轨迹点；无清洗结果时回退到原始点
@@ -246,6 +309,27 @@ type TrackStats struct {
 	Distance    float64
 	StartTime   string
 	EndTime     string
+	ZeroFiles   int // 0 公里轨迹数量（界面按 0.0 公里显示）
+}
+
+// ZeroDistanceKm 判定为“0 公里轨迹”的距离阈值：与界面显示（保留 1 位小数）为 0.0 公里一致
+const ZeroDistanceKm = 0.05
+
+// IsZeroDistanceTrack 判断轨迹是否属于 0 公里轨迹
+func IsZeroDistanceTrack(f TrackFile) bool { return f.DistanceKm < ZeroDistanceKm }
+
+// FilterZeroDistanceTracks 按开关过滤 0 公里轨迹：默认隐藏，showZero 为真时保留
+func FilterZeroDistanceTracks(files []TrackFile, showZero bool) []TrackFile {
+	if showZero {
+		return files
+	}
+	out := make([]TrackFile, 0, len(files))
+	for _, f := range files {
+		if !IsZeroDistanceTrack(f) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // TrackSummary 汇总统计
@@ -253,9 +337,10 @@ func TrackSummary() TrackStats {
 	var s TrackStats
 	_ = q().QueryRow(`SELECT COUNT(*), COALESCE(SUM(point_count),0), COUNT(DISTINCT plate),
 		COALESCE(SUM(distance_km),0), COALESCE(MIN(start_time),''), COALESCE(MAX(end_time),''),
-		COALESCE(SUM(clean_point_count),0), COALESCE(SUM(removed_count),0)
+		COALESCE(SUM(clean_point_count),0), COALESCE(SUM(removed_count),0),
+		COALESCE(SUM(CASE WHEN distance_km < 0.05 THEN 1 ELSE 0 END),0)
 		FROM track_files`).Scan(&s.Files, &s.Points, &s.Vehicles, &s.Distance, &s.StartTime, &s.EndTime,
-		&s.CleanPoints, &s.Removed)
+		&s.CleanPoints, &s.Removed, &s.ZeroFiles)
 	return s
 }
 

@@ -13,16 +13,30 @@ import (
 
 // CleanSegment 一处异常时段（5 分钟内连续出现的异常点合并展示）
 type CleanSegment struct {
-	ID        int           `json:"id"`
-	StartSeq  int           `json:"start"`
-	EndSeq    int           `json:"end"`
-	Count     int           `json:"count"`
-	StartTime string        `json:"startTime"`
-	EndTime   string        `json:"endTime"`
-	Reason    string        `json:"reason"`
-	MaxDev    float64       `json:"maxDev"`
-	Path      [][2]float64  `json:"path,omitempty"`
-	Markers   []CleanMarker `json:"markers,omitempty"`
+	ID        int                `json:"id"`
+	StartSeq  int                `json:"start"`
+	EndSeq    int                `json:"end"`
+	Count     int                `json:"count"`
+	StartTime string             `json:"startTime"`
+	EndTime   string             `json:"endTime"`
+	Reason    string             `json:"reason"`
+	MaxDev    float64            `json:"maxDev"`
+	Path      [][2]float64       `json:"path,omitempty"`
+	Markers   []CleanMarker      `json:"markers,omitempty"`
+	Points    []CleanPointDetail `json:"points,omitempty"`
+}
+
+// CleanPointDetail 异常段内被剔除点的明细（用于展开查看全部异常点）
+type CleanPointDetail struct {
+	Seq     int     `json:"seq"`
+	Time    string  `json:"time"`
+	Speed   int     `json:"speed"`
+	Odo     float64 `json:"odo"`
+	Dev     float64 `json:"dev"`
+	Reason  string  `json:"reason"`
+	Lng     float64 `json:"lng"`
+	Lat     float64 `json:"lat"`
+	Address string  `json:"address,omitempty"`
 }
 
 // CleanMarker 异常时段中的代表异常点（首点 / 偏离最大点 / 末点）
@@ -116,12 +130,17 @@ func buildCleanSegments(removed []TrackRemovedPoint) ([]CleanSegment, CleanReaso
 			StartTime: run[0].Time(), EndTime: run[len(run)-1].Time(),
 		}
 		reasonCount := map[string]int{}
+		seg.Points = make([]CleanPointDetail, 0, len(run))
 		for _, r := range run {
 			reasonCount[r.Reason]++
 			counts.add(r.Reason)
 			if r.DeviationM > seg.MaxDev {
 				seg.MaxDev = r.DeviationM
 			}
+			seg.Points = append(seg.Points, CleanPointDetail{
+				Seq: r.RawSeq, Time: r.Time(), Speed: r.Speed, Odo: r.Odometer,
+				Dev: r.DeviationM, Reason: r.Reason, Lng: r.Lng, Lat: r.Lat, Address: r.Address,
+			})
 		}
 		// 取出现次数最多的原因作为该段主原因
 		best, bestN := "", -1
@@ -210,6 +229,14 @@ func cleanFilesFiltered(q string) []TrackFile {
 func cleanDetailState(fileID int64) ([]CleanSegment, CleanReasonCounts) {
 	removed, _ := TrackRemovedPoints(fileID)
 	segs, counts := buildCleanSegments(removed)
+	// 明细中的经纬度转换为地图展示坐标系（GCJ02），与地图标记位置一致
+	for i := range segs {
+		for j := range segs[i].Points {
+			x, y := geo.WGS84ToGCJ02(segs[i].Points[j].Lng, segs[i].Points[j].Lat)
+			segs[i].Points[j].Lng = math.Round(x*1e6) / 1e6
+			segs[i].Points[j].Lat = math.Round(y*1e6) / 1e6
+		}
+	}
 	return segs, counts
 }
 
@@ -357,6 +384,12 @@ func CleanCompareAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		run := runs[i]
 		segments[i].Markers = representativeMarkers(run, conv)
+		// 明细坐标与地图使用同一坐标系（GCJ02），6 位小数
+		for j := range segments[i].Points {
+			x, y := conv(segments[i].Points[j].Lng, segments[i].Points[j].Lat)
+			segments[i].Points[j].Lng = x
+			segments[i].Points[j].Lat = y
+		}
 
 		// 构造该异常时段的原始轨迹路径：起始可信点 → 时段内全部原始点 → 下一个保留点
 		startIdx := run[0].AnchorSeq

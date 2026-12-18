@@ -18,10 +18,21 @@ import (
 	"haul/internal/track"
 )
 
+// queryShowZero 是否显示 0 公里轨迹（zero=1/true/on）
+func queryShowZero(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "true", "on", "yes":
+		return true
+	}
+	return false
+}
+
 // TracksPage 车辆轨迹页
 func TracksPage(w http.ResponseWriter, r *http.Request) {
-	files, _ := TrackFiles()
-	SortTrackFilesByPlate(files)
+	all, _ := TrackFiles()
+	SortTrackFilesByPlate(all)
+	// 默认隐藏 0 公里轨迹，可通过列表顶部开关显示
+	files := FilterZeroDistanceTracks(all, false)
 	summary := TrackSummary()
 	plates := TrackPlateGroups()
 	daily := TrackDaily(0)
@@ -33,7 +44,19 @@ func TracksPage(w http.ResponseWriter, r *http.Request) {
 			selected, _ = TrackFileByID(id)
 		}
 		if selected.ID == 0 {
-			selected = files[0]
+			// 默认选中列表展示顺序中的第一辆车（按车型分组、组内按车牌排序）
+			groups := GroupTrackFiles(files)
+			if len(groups) > 0 && len(groups[0].Files) > 0 {
+				selected = groups[0].Files[0]
+			} else {
+				selected = files[0]
+			}
+			// 列表记录不含起终点地址，重新读取完整记录以补全行程摘要
+			if selected.ID > 0 {
+				if full, err := TrackFileByID(selected.ID); err == nil {
+					selected = full
+				}
+			}
 		}
 	}
 
@@ -50,8 +73,12 @@ func TrackFilesFrag(w http.ResponseWriter, r *http.Request) {
 	SortTrackFilesByPlate(files)
 	query := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	customer := r.URL.Query().Get("customer")
+	showZero := queryShowZero(r.URL.Query().Get("zero"))
 	var out []TrackFile
 	for _, f := range files {
+		if !showZero && IsZeroDistanceTrack(f) {
+			continue
+		}
 		if customer != "" && customer != "all" && f.Customer != customer {
 			continue
 		}
@@ -182,10 +209,11 @@ func TrackImport(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "解析上传失败："+err.Error(), 400)
 		return
 	}
+	showZero := queryShowZero(r.FormValue("zero"))
 	files := r.MultipartForm.File["files"]
 	if len(files) == 0 {
 		setToast(w, "请选择要导入的轨迹文件")
-		renderTrackFilesOnly(w)
+		renderTrackFilesOnly(w, showZero)
 		return
 	}
 
@@ -254,13 +282,14 @@ func TrackImport(w http.ResponseWriter, r *http.Request) {
 		msg = fmt.Sprintf("导入完成：成功 %d，失败 %d（%s）", okCount, failCount, firstErr)
 	}
 	setToast(w, msg)
-	renderTrackFilesOnly(w)
+	renderTrackFilesOnly(w, queryShowZero(r.FormValue("zero")))
 	return
 }
 
-func renderTrackFilesOnly(w http.ResponseWriter) {
+func renderTrackFilesOnly(w http.ResponseWriter, showZero bool) {
 	files, _ := TrackFiles()
 	SortTrackFilesByPlate(files)
+	files = FilterZeroDistanceTracks(files, showZero)
 	render(w, "track-file-list", pageData{TrackFiles: files})
 }
 
@@ -414,7 +443,7 @@ func TrackDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setToast(w, "轨迹文件已删除")
-	renderTrackFilesOnly(w)
+	renderTrackFilesOnly(w, queryShowZero(r.FormValue("zero")))
 }
 
 // TrackImportServerDir 从服务器本地目录批量导入（演示数据用）
@@ -422,7 +451,7 @@ func TrackImportServerDir(w http.ResponseWriter, r *http.Request) {
 	dir := strings.TrimSpace(r.FormValue("dir"))
 	if dir == "" {
 		setToast(w, "请填写服务器目录路径")
-		renderTrackFilesOnly(w)
+		renderTrackFilesOnly(w, queryShowZero(r.FormValue("zero")))
 		return
 	}
 	okCount, failCount, totalPts := 0, 0, 0
@@ -458,7 +487,7 @@ func TrackImportServerDir(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		setToast(w, "目录读取失败："+err.Error())
-		renderTrackFilesOnly(w)
+		renderTrackFilesOnly(w, queryShowZero(r.FormValue("zero")))
 		return
 	}
 	msg := fmt.Sprintf("导入完成：成功 %d 个文件，共 %d 个轨迹点", okCount, totalPts)
@@ -466,5 +495,5 @@ func TrackImportServerDir(w http.ResponseWriter, r *http.Request) {
 		msg = fmt.Sprintf("导入完成：成功 %d，失败 %d（%s）", okCount, failCount, firstErr)
 	}
 	setToast(w, msg)
-	renderTrackFilesOnly(w)
+	renderTrackFilesOnly(w, queryShowZero(r.FormValue("zero")))
 }

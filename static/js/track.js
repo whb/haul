@@ -15,12 +15,14 @@
   var startMarker = null;
   var endMarker = null;
   var restMarkers = [];     // 长时停车（速度为零超过 2 小时）的休息点标志
+  var restAreaMarkers = []; // 休息区内停车超过 10 分钟的小圆圈「休」标志
 
   var idx = 0;
   var playing = false;
   var rate = 8; // 回放默认 8 倍速
   var timer = null;
   var fileID = 0;
+  var loadedFileID = 0;      // 当前 points 所属的轨迹文件（0 表示尚未加载完成）
   var mapReady = false;
   var pendingCallbacks = [];
 
@@ -75,6 +77,9 @@
   var REST_STOP_MS = 2 * 60 * 60 * 1000; // 连续零速超过 2 小时视为休息
   var REST_CLUSTER_M = 500;        // 相距 500 米内的休息视为同一个休息点
   var REST_ENDPOINT_M = 500;       // 距起点或终点 500 米内的休息不显示标志
+  var restAreaStops = [];          // 休息区内连续零速超过 10 分钟的停车点
+  var AREA_REST_MIN_MS = 10 * 60 * 1000; // 休息区内停车超过 10 分钟标注小圆圈休
+  var REST_AREA_RE = /服务区|停车区|休息区/; // 地址包含这些关键词视为位于休息区
   var chartYMax = 100;
   // 曲线纵向留白（百分比），避免 0/max 速度时圆点和气泡贴边被裁切
   var CHART_Y_TOP = 8;
@@ -341,20 +346,67 @@
     }
     return g.items.length > 1 ? pos / (g.items.length - 1) : 0;
   }
-  // 提取连续零速超过 2 小时的休息段，并把相距 500m 内的休息合并为一个休息点
+  // 判断零速段是否位于休息区（服务区/停车区/休息区）：检查起、中、末点的地址
+  function runInRestArea(startIdx, endIdx) {
+    var cands = [startIdx, Math.floor((startIdx + endIdx) / 2), endIdx];
+    for (var k = 0; k < cands.length; k++) {
+      var p = points[cands[k]];
+      if (p && REST_AREA_RE.test(String(p.addr || ''))) return true;
+    }
+    return false;
+  }
+
+  // 把零速段按 500m 聚类；target 为输出数组，same 为同位置合并回调说明
+  function clusterRestRuns(raw, target) {
+    raw.forEach(function (s) {
+      var near = null;
+      for (var k = 0; k < target.length; k++) {
+        var c = target[k];
+        var dy = (s.lat - c.lat) * 111320;
+        var dx = (s.lng - c.lng) * 111320 * Math.cos(c.lat * Math.PI / 180);
+        if (Math.sqrt(dx * dx + dy * dy) <= REST_CLUSTER_M) { near = c; break; }
+      }
+      if (near) {
+        near.count++;
+        near.totalMs += s.durationMs;
+        if (s.durationMs > near.maxMs) near.maxMs = s.durationMs;
+        near.periods.push(s);
+      } else {
+        target.push({
+          lng: s.lng, lat: s.lat, count: 1,
+          totalMs: s.durationMs, maxMs: s.durationMs, periods: [s]
+        });
+      }
+    });
+  }
+
+  // 提取连续零速段：
+  //  - 超过 2 小时：长时休息点（气泡显示 ① 路程）
+  //  - 超过 10 分钟且位于休息区：小圆圈「休」标注
+  // 两种情况都按 500m 聚类合并
   function buildRestStops() {
     restStops = [];
+    restAreaStops = [];
     if (!points.length) return;
     var raw = [];
+    var rawArea = [];
     var runStart = -1, runEnd = -1, runStartMs = 0, runEndMs = 0;
     function closeRun() {
       if (runStart < 0) return;
       var dur = runEndMs - runStartMs;
+      var lng = Number(points[runStart].lng), lat = Number(points[runStart].lat);
+      var addr = String(points[runStart].addr || '');
       if (dur > REST_STOP_MS) {
         raw.push({
           index: runStart, endIndex: runEnd,
           startMs: runStartMs, endMs: runEndMs, durationMs: dur,
-          lng: Number(points[runStart].lng), lat: Number(points[runStart].lat)
+          lng: lng, lat: lat, address: addr
+        });
+      } else if (dur > AREA_REST_MIN_MS && runInRestArea(runStart, runEnd)) {
+        rawArea.push({
+          index: runStart, endIndex: runEnd,
+          startMs: runStartMs, endMs: runEndMs, durationMs: dur,
+          lng: lng, lat: lat, address: addr
         });
       }
       runStart = -1;
@@ -372,27 +424,29 @@
     }
     closeRun();
 
-    raw.forEach(function (s) {
-      var near = null;
-      for (var k = 0; k < restStops.length; k++) {
-        var c = restStops[k];
-        var dy = (s.lat - c.lat) * 111320;
-        var dx = (s.lng - c.lng) * 111320 * Math.cos(c.lat * Math.PI / 180);
-        if (Math.sqrt(dx * dx + dy * dy) <= REST_CLUSTER_M) { near = c; break; }
-      }
-      if (near) {
-        near.count++;
-        near.totalMs += s.durationMs;
-        if (s.durationMs > near.maxMs) near.maxMs = s.durationMs;
-        near.periods.push(s);
-      } else {
-        restStops.push({
-          lng: s.lng, lat: s.lat, count: 1,
-          totalMs: s.durationMs, maxMs: s.durationMs, periods: [s]
-        });
-      }
-    });
+    clusterRestRuns(raw, restStops);
+    clusterRestRuns(rawArea, restAreaStops);
   }
+
+  // 顶栏行程摘要的休息次数：与地图上标注的长时休息点一致（不含起终点 500m 内）
+  function updateTripRest() {
+    var el = $('ts-rest');
+    if (!el) return;
+    if (!points.length) { el.textContent = '—'; return; }
+    var s = points[0], e = points[points.length - 1], n = 0;
+    restStops.forEach(function (c) {
+      if (s && e && (restDistM(c, s) <= REST_ENDPOINT_M || restDistM(c, e) <= REST_ENDPOINT_M)) return;
+      n++;
+    });
+    el.textContent = String(n);
+  }
+
+  // htmx 刷新顶栏摘要后，把已加载轨迹的休息次数补回（避免占位符）
+  document.addEventListener('htmx:afterSwap', function (ev) {
+    var t = ev.target;
+    if (!t || t.id !== 'track-detail') return;
+    if (points.length && loadedFileID && loadedFileID === fileID) updateTripRest();
+  });
 
   function buildDayGroups() {
     dayGroups = [];
@@ -453,7 +507,20 @@
       if (dayGroups[k].key === key) return dayGroups[k].items[0].i;
       if (dayGroups[k].start > ms) return dayGroups[k].items[0].i;
     }
-    return dayGroups.length ? dayGroups[dayGroups.length - 1].items[0].i : i;
+    // 末尾静止日（最后有效日之后的全天零速）：定位到最后有效日的末点，
+    // 避免回放跳回该有效日开头形成反复播放
+    var lastG = dayGroups.length ? dayGroups[dayGroups.length - 1] : null;
+    if (lastG && lastG.items.length) {
+      var lastIdx = lastG.items[lastG.items.length - 1].i;
+      if (lastIdx < i) return lastIdx;
+    }
+    return i;
+  }
+  // 回放是否已到终点（含末尾静止日的情况）
+  function atPlaybackEnd() {
+    if (!points.length) return true;
+    if (idx >= points.length - 1) return true;
+    return nextActiveIndex(idx + 1) <= idx;
   }
   function currentDayGroup() {
     for (var k = 0; k < dayGroups.length; k++) {
@@ -760,6 +827,7 @@
     dayGroups = [];
     currentDayKey = null;
     restStops = [];
+    restAreaStops = [];
     dayAxis = null;
     dayAxisTotal = 0;
     dayGaps = [];
@@ -892,6 +960,9 @@
     if (!fileID) return;
     var seq = ++loadSeq;
     pause();
+    loadedFileID = 0;
+    var restEl = $('ts-rest');
+    if (restEl) restEl.textContent = '—';
     setInfo('正在加载轨迹…', '');
     clearSpeedChart();
     snapPath = snapIndex = null;
@@ -924,6 +995,8 @@
         cleanMap = null;
         idx = 0;
         buildSpeedChart();
+        loadedFileID = fileID;
+        updateTripRest();
         var view = computeView();
         ensureMap(view);
         clearOverlays();
@@ -955,6 +1028,7 @@
     drawFull();
     drawEndpoints();
     drawRestMarkers();
+    drawRestAreaMarkers();
     // 状态栏只反馈道路吸附状态，不展示任何数据清洗信息
     setSnapStatus(snapOn && snapPath ? '已吸附至道路' : '', snapOn && snapPath ? 'ok' : '');
   }
@@ -1123,8 +1197,12 @@
 
   // 仅清理底图轨迹与起终点；回放折线和车辆标记由 seek 流程管理
   function clearPathOverlays() {
-    if (map) restMarkers.forEach(function (o) { if (o) map.remove(o); });
+    if (map) {
+      restMarkers.forEach(function (o) { if (o) map.remove(o); });
+      restAreaMarkers.forEach(function (o) { if (o) map.remove(o); });
+    }
     restMarkers = [];
+    restAreaMarkers = [];
     if (!map) return;
     [fullLine, prevDayLine.line, todayLine.line, startMarker, endMarker].forEach(function (o) {
       if (o) map.remove(o);
@@ -1135,8 +1213,12 @@
   }
 
   function clearOverlays() {
-    if (map) restMarkers.forEach(function (o) { if (o) map.remove(o); });
+    if (map) {
+      restMarkers.forEach(function (o) { if (o) map.remove(o); });
+      restAreaMarkers.forEach(function (o) { if (o) map.remove(o); });
+    }
     restMarkers = [];
+    restAreaMarkers = [];
     if (!map) {
       fullLine = passedLine = carMarker = startMarker = endMarker = null;
       prevDayLine.line = todayLine.line = null;
@@ -1264,12 +1346,23 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
 
-  function restStopTitle(c) {
+  // 休息点对应的累计路程（从轨迹起点到该休息点的里程表差值，公里）
+  function restTravelKm(c) {
+    if (!points.length || !c.periods || !c.periods.length) return 0;
+    var odoStart = Number(points[0].odo) || 0;
+    var idx = c.periods[0].index;
+    var pt = points[idx] || points[0];
+    return Math.max(0, (Number(pt.odo) || 0) - odoStart);
+  }
+
+  function restStopTitle(c, no) {
+    var travel = restTravelKm(c).toFixed(1) + ' 公里';
+    var head = no ? '休息点 #' + no + ' · ' : '休息点 · ';
     if (c.count === 1) {
       var s = c.periods[0];
-      return '休息 ' + restDurationText(s.durationMs) + ' · ' + restDateTime(s.startMs) + ' ~ ' + restDateTime(s.endMs);
+      return head + '休息 ' + restDurationText(s.durationMs) + ' · ' + restDateTime(s.startMs) + ' ~ ' + restDateTime(s.endMs) + ' · 已行驶 ' + travel;
     }
-    return '休息点 · 累计 ' + restDurationText(c.totalMs) + '（最长 ' + restDurationText(c.maxMs) + '）';
+    return head + '累计 ' + restDurationText(c.totalMs) + '（最长 ' + restDurationText(c.maxMs) + '）· 已行驶 ' + travel;
   }
 
   function restDistM(a, b) {
@@ -1278,13 +1371,70 @@
     return Math.sqrt(dx * dx + dy * dy);
   }
 
-  // 在休息点轨迹位置上添加"休"小标志；吸附路径可用时贴合到绘制路径
+  // 休息点序号显示为带圈数字：1-20 用 ①-⑳，21-35 用 ㉑-㉟，36-50 用 ㊱-㊿，超出则回退为 (N)
+  function restNoText(no) {
+    var c1 = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+    if (no >= 1 && no <= 20) return c1.charAt(no - 1);
+    if (no >= 21 && no <= 35) return String.fromCharCode(0x3251 + (no - 21));
+    if (no >= 36 && no <= 50) return String.fromCharCode(0x32B1 + (no - 36));
+    return '(' + no + ')';
+  }
+
+  // 在休息点轨迹位置上添加气泡标志，气泡内显示「① 累计路程公里」；
+  // 吸附路径可用时贴合到绘制路径
   function drawRestMarkers() {
     if (!map || !drawPath.length || !restStops.length) return;
     var startPt = points[0], endPt = points[points.length - 1];
+    var no = 0;
     restStops.forEach(function (c) {
       // 起点/终点附近的休息不显示（多为出发前、到达后的停放）
       if (startPt && endPt && (restDistM(c, startPt) <= REST_ENDPOINT_M || restDistM(c, endPt) <= REST_ENDPOINT_M)) return;
+      no++;
+      var pos = [c.lng, c.lat];
+      var i = c.periods[0].index;
+      if (snapOn && snapIndex && snapIndex[i] != null) {
+        var cut = cutForPlaybackIndex(i);
+        if (drawPath[cut]) pos = drawPath[cut];
+      } else if (drawPath.length === points.length && drawPath[i]) {
+        pos = drawPath[i];
+      }
+      var distText = restNoText(no) + ' ' + restTravelKm(c).toFixed(1) + '公里';
+      var marker = new AMap.Marker({
+        position: pos,
+        content: '<div class="amap-rest-wrap"><div class="amap-track-rest"><span>' + distText + '</span></div></div>',
+        title: restStopTitle(c, no),
+        zIndex: 28
+      });
+      restMarkers.push(marker);
+    });
+    if (restMarkers.length) map.add(restMarkers);
+  }
+
+  function areaRestTitle(c) {
+    var travel = restTravelKm(c).toFixed(1) + ' 公里';
+    var s = c.periods[0];
+    var head;
+    if (c.count === 1) {
+      head = '休息区停车 ' + restDurationText(s.durationMs);
+    } else {
+      head = '休息区停车 · 累计 ' + restDurationText(c.totalMs) + '（最长 ' + restDurationText(c.maxMs) + '）';
+    }
+    var t = head + ' · ' + restDateTime(s.startMs) + ' ~ ' + restDateTime(s.endMs) + ' · 已行驶 ' + travel;
+    if (s.address) t += ' · ' + s.address;
+    return t;
+  }
+
+  // 休息区内连续零速超过 10 分钟的停车点：在轨迹位置标注小圆圈「休」
+  function drawRestAreaMarkers() {
+    if (!map || !drawPath.length || !restAreaStops.length) return;
+    var startPt = points[0], endPt = points[points.length - 1];
+    restAreaStops.forEach(function (c) {
+      // 起点/终点附近不显示
+      if (startPt && endPt && (restDistM(c, startPt) <= REST_ENDPOINT_M || restDistM(c, endPt) <= REST_ENDPOINT_M)) return;
+      // 已被长时休息气泡标注的位置不重复显示
+      for (var k = 0; k < restStops.length; k++) {
+        if (restDistM(c, restStops[k]) <= REST_CLUSTER_M) return;
+      }
       var pos = [c.lng, c.lat];
       var i = c.periods[0].index;
       if (snapOn && snapIndex && snapIndex[i] != null) {
@@ -1295,14 +1445,13 @@
       }
       var marker = new AMap.Marker({
         position: pos,
-        offset: new AMap.Pixel(-11, -28),
-        content: '<div class="amap-track-rest"><span>休</span></div>',
-        title: restStopTitle(c),
-        zIndex: 28
+        content: '<div class="amap-rest-mini-wrap"><div class="amap-rest-mini">休</div></div>',
+        title: areaRestTitle(c),
+        zIndex: 27
       });
-      restMarkers.push(marker);
+      restAreaMarkers.push(marker);
     });
-    if (restMarkers.length) map.add(restMarkers);
+    if (restAreaMarkers.length) map.add(restAreaMarkers);
   }
 
   // 计算轨迹的包围盒与合适缩放级别
@@ -1581,7 +1730,12 @@
     setInfo(timeText, p.addr || '');
     var sp = $('tp-speed'); if (sp) sp.textContent = p.speed || 0;
     var dr = $('tp-dir'); if (dr) dr.textContent = p.dir || '—';
-    var od = $('tp-odo'); if (od) od.textContent = Number(p.odo || 0).toFixed(1);
+    // 里程显示本次轨迹从起点到当前的累计路程（里程表差值），不显示车辆总里程
+    var od = $('tp-odo');
+    if (od) {
+      var odoStart = points.length ? (Number(points[0].odo) || 0) : 0;
+      od.textContent = Math.max(0, (Number(p.odo) || 0) - odoStart).toFixed(1);
+    }
   }
 
   function setInfo(time, addr) {
@@ -1591,13 +1745,13 @@
 
   function play() {
     if (!points.length || playing) return;
-    if (idx >= points.length - 1) seek(0);
+    if (atPlaybackEnd()) seek(0);
     playing = true;
     toggleIcons();
     // 基础间隔 120ms，倍速越大间隔越短
     var interval = Math.max(16, Math.round(120 / rate));
     timer = setInterval(function () {
-      if (idx >= points.length - 1) { pause(); return; }
+      if (atPlaybackEnd()) { pause(); return; }
       seek(idx + 1);
     }, interval);
   }
@@ -1659,6 +1813,7 @@
           path: (function () { var el = $('tp-chart-current-line'); return el ? el.getAttribute('d').length : 0; })()
         },
         restStops: restStops.length,
+        restAreaStops: restAreaStops.length,
         overlays: map && map.getAllOverlays ? {
           polylines: map.getAllOverlays('polyline').length,
           markers: map.getAllOverlays('marker').length

@@ -45,23 +45,54 @@
   <!-- 异常段列表 -->
   <div class="clean-seg-head">
     <h3>异常段</h3>
-    <span>{{len .CleanSegments}} 处{{if .CleanSegments}} · 点击定位{{end}}</span>
+    <span>{{len .CleanSegments}} 处{{if .CleanSegments}} · 点击定位 · › 展开详情{{end}}</span>
   </div>
   {{if .CleanSegments}}
   <div class="clean-seg-list" id="clean-seg-list">
     {{range $i, $s := .CleanSegments}}
-    <button class="clean-seg" type="button" data-seg="{{$i}}" onclick="window.haulClean && haulClean.focusSegment({{$i}})">
-      <span class="clean-seg-idx">{{add $i 1}}</span>
-      <span class="clean-seg-main">
-        <span class="clean-seg-top">
-          <b class="clean-seg-reason reason-{{$s.Reason}}">{{reasonLabel $s.Reason}}</b>
-          <span class="clean-seg-count">{{$s.Count}} 点</span>
-        </span>
-        <span class="clean-seg-time">{{if or $s.StartTime $s.EndTime}}{{clock $s.StartTime}} → {{clock $s.EndTime}}{{else}}时间为空{{end}}</span>
-        <span class="clean-seg-meta">最大偏离 {{printf "%.0f" $s.MaxDev}} 米</span>
-      </span>
-      <svg class="clean-seg-go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
-    </button>
+    <div class="clean-seg-wrap" data-seg="{{$i}}">
+      <div class="clean-seg-row">
+        <button class="clean-seg" type="button" data-seg="{{$i}}" onclick="window.haulClean && haulClean.focusSegment({{$i}})">
+          <span class="clean-seg-idx">{{add $i 1}}</span>
+          <span class="clean-seg-main">
+            <span class="clean-seg-top">
+              <b class="clean-seg-reason reason-{{$s.Reason}}">{{reasonLabel $s.Reason}}</b>
+              <span class="clean-seg-count">{{$s.Count}} 点</span>
+            </span>
+            <span class="clean-seg-time">{{if or $s.StartTime $s.EndTime}}{{clock $s.StartTime}} → {{clock $s.EndTime}}{{else}}时间为空{{end}}</span>
+            <span class="clean-seg-meta">最大偏离 {{printf "%.0f" $s.MaxDev}} 米</span>
+          </span>
+        </button>
+        <button class="clean-seg-toggle" type="button" aria-expanded="false" aria-controls="clean-seg-detail-{{$i}}"
+                title="展开异常点详情" onclick="window.haulClean && haulClean.toggleSegDetail({{$i}})">
+          <svg class="clean-seg-go" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div class="clean-seg-detail" id="clean-seg-detail-{{$i}}" hidden>
+        <div class="csd-head">共 {{$s.Count}} 个{{reasonLabel $s.Reason}}点</div>
+        <div class="csd-list">
+          {{range $p := $s.Points}}
+          <div class="csd-row">
+            <div class="csd-line1">
+              <span class="csd-idx">#{{$p.Seq}}</span>
+              <span class="csd-time">{{if $p.Time}}{{$p.Time}}{{else}}时间为空{{end}}</span>
+              <span class="csd-dev">偏离 {{printf "%.0f" $p.Dev}} 米</span>
+            </div>
+            <div class="csd-line2">
+              <span>速度 {{$p.Speed}} km/h</span>
+              <span>里程表 {{printf "%.1f" $p.Odo}} km</span>
+              <span class="csd-reason">{{reasonLabel $p.Reason}}</span>
+            </div>
+            <div class="csd-line2 csd-coord">
+              <span>东经 {{printf "%.6f" $p.Lng}}°</span>
+              <span>北纬 {{printf "%.6f" $p.Lat}}°</span>
+            </div>
+            {{if $p.Address}}<div class="csd-addr">{{$p.Address}}</div>{{end}}
+          </div>
+          {{end}}
+        </div>
+      </div>
+    </div>
     {{end}}
   </div>
   {{else}}
