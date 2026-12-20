@@ -77,6 +77,18 @@ func cleanInput(rows []trackRow) []track.CleanPoint {
 	return out
 }
 
+// rawGPSDistanceKm 从原始轨迹行按当前统计算法重算 GPS 累计里程（时间缺口切段、跳过静止抖动）
+func rawGPSDistanceKm(rows []trackRow) float64 {
+	pts := make([]track.Point, len(rows))
+	for i, r := range rows {
+		pts[i] = track.Point{
+			Lat: r.Lat, Lng: r.Lng, Speed: r.Speed, Odometer: r.Odometer,
+			DeviceTime: effectiveTime(r.ServerTime, r.DeviceTime),
+		}
+	}
+	return track.Summarize(&track.File{Points: pts}).DistanceKm
+}
+
 // insertCleanedRows 写入清洗后轨迹点、被剔除异常点，并更新文件级清洗统计。
 // 需在调用方事务内执行。
 func insertCleanedRows(tx *sql.Tx, fileID int64, rows []trackRow, rawIDs []int64, cr track.CleanResult, cleanedAt string) error {
@@ -294,6 +306,12 @@ func BackfillTrackCleaning() (int, error) {
 			WHERE id=?`, pf.id, pf.id, pf.id); err != nil {
 			_ = tx.Rollback()
 			log.Printf("clean backfill %s(%d): refresh time range: %v", pf.plate, pf.id, err)
+			continue
+		}
+		if _, err := tx.Exec(`UPDATE track_files SET distance_km=? WHERE id=?`,
+			rawGPSDistanceKm(rowsData), pf.id); err != nil {
+			_ = tx.Rollback()
+			log.Printf("clean backfill %s(%d): refresh distance: %v", pf.plate, pf.id, err)
 			continue
 		}
 		if err := tx.Commit(); err != nil {

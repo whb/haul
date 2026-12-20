@@ -133,6 +133,41 @@ func TestCleanTimeEmpty(t *testing.T) {
 	}
 }
 
+// 时间缺口切段：间隔超过 5 分钟视为不连续，缺口后的远距离点/里程表回退不判为异常
+func TestCleanGapSegment(t *testing.T) {
+	t0 := baseTime()
+	pts := []CleanPoint{
+		{Lng: 116.4000, Lat: 39.9000, Speed: 60, Odometer: 100.0, Time: t0},
+		// 10 分钟后出现在 200km 外，且里程表读数更小：无缺口时会被判 jump/odo-back
+		{Lng: 116.4000, Lat: 41.0000, Speed: 60, Odometer: 99.0, Time: t0.Add(10 * time.Minute)},
+		// 缺口后同段内的正常连续点仍按常规判定
+		{Lng: 116.4010, Lat: 41.0000, Speed: 60, Odometer: 99.1, Time: t0.Add(10*time.Minute + 6*time.Second)},
+	}
+	res := Clean(pts)
+	if len(res.Removed) != 0 {
+		t.Fatalf("cross-gap segment should start fresh without removals, got %+v", res.Removed)
+	}
+	if len(res.KeptIndices) != 3 {
+		t.Fatalf("expected all 3 points kept, got %v", res.KeptIndices)
+	}
+}
+
+// 缺口后首点仍可正常作为新段锚点：后续同段异常点照常剔除
+func TestCleanGapThenAnomaly(t *testing.T) {
+	t0 := baseTime()
+	pts := []CleanPoint{
+		{Lng: 116.4000, Lat: 39.9000, Speed: 60, Odometer: 100.0, Time: t0},
+		{Lng: 116.4000, Lat: 41.0000, Speed: 60, Odometer: 100.0, Time: t0.Add(10 * time.Minute)},
+		// 缺口后同段内 1 秒跳 5km（超 160km/h 门限）→ jump
+		{Lng: 116.4600, Lat: 41.0000, Speed: 60, Odometer: 100.1, Time: t0.Add(10*time.Minute + time.Second)},
+		{Lng: 116.4010, Lat: 41.0000, Speed: 60, Odometer: 100.2, Time: t0.Add(10*time.Minute + 6*time.Second)},
+	}
+	res := Clean(pts)
+	if len(res.Removed) != 1 || res.Removed[0].Index != 2 || res.Removed[0].Reason != ReasonJump {
+		t.Fatalf("expected jump removal at idx 2 within new segment, got %+v", res.Removed)
+	}
+}
+
 // 首点时间为空：不应作为可信锚点，后续正常点仍按时间连续性判定
 func TestCleanLeadingTimeEmpty(t *testing.T) {
 	t0 := baseTime()

@@ -621,6 +621,13 @@ td b{font-weight:700}
 /* 图例移到顶部居中，避开底部控制条 */
 .track-body .map-legend{top:16px;bottom:auto;z-index:12}
 
+/* 轨迹页右上角道路吸附信息条 */
+.snap-bar{
+  position:absolute;top:16px;right:24px;z-index:12;
+  display:flex;align-items:center;gap:10px;
+  background:rgba(255,255,255,.96);border:1px solid rgba(34,36,40,.06);border-radius:22px;
+  padding:8px 14px;box-shadow:var(--shadow);font-size:10px;font-weight:600;color:#5A5F68;white-space:nowrap;
+}
 /* 缩放控件上移，避开底部控制条与右上概览 */
 .track-body .zoom-controls{right:24px;bottom:212px;z-index:12}
 

@@ -349,10 +349,16 @@ type Stats struct {
 	MaxSpeed   int
 }
 
-// Summarize 计算点数、时间跨度、里程与最高速度
+// Summarize 计算点数、时间跨度、里程与最高速度。
+// 里程为 GPS 相邻有效点球面距离累加，并跳过两类无效位移：
+//  1. 相邻点间隔超过 cleanGapS（时间缺口，离线/隧道后重连）；
+//  2. 两端速度均为 0 且里程表读数不变（静止时定位坐标抖动）。
 func Summarize(f *File) Stats {
 	st := Stats{PointCount: len(f.Points)}
-	for i, p := range f.Points {
+	var prevTime time.Time
+	hasPrev := false
+	var prev Point
+	for _, p := range f.Points {
 		t := effectiveTime(p)
 		if t.IsZero() {
 			continue
@@ -366,13 +372,21 @@ func Summarize(f *File) Stats {
 		if p.Speed > st.MaxSpeed {
 			st.MaxSpeed = p.Speed
 		}
-		if i > 0 {
-			d := HaversineKm(f.Points[i-1].Lat, f.Points[i-1].Lng, p.Lat, p.Lng)
-			// 忽略定位漂移造成的异常跳变
-			if d < 5 {
-				st.DistanceKm += d
+		if hasPrev {
+			dt := t.Sub(prevTime).Seconds()
+			if dt <= cleanGapS {
+				// 静止抖动：速度均为 0 且里程表未变化，坐标位移视为定位噪声，不计里程
+				stationary := prev.Speed == 0 && p.Speed == 0 && prev.Odometer == p.Odometer
+				if !stationary {
+					d := HaversineKm(prev.Lat, prev.Lng, p.Lat, p.Lng)
+					// 忽略定位漂移造成的异常跳变
+					if d < 5 {
+						st.DistanceKm += d
+					}
+				}
 			}
 		}
+		prev, prevTime, hasPrev = p, t, true
 	}
 	return st
 }

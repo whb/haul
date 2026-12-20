@@ -58,8 +58,7 @@
   // 时间-速度图配置（来自设置页，localStorage 持久化）
   var trackSettings = { dayStartMin: 6 * 60, dayEndMin: 18 * 60, speedLimit: 100 };
   var MAP_STYLE = 'amap://styles/whitesmoke'; // 统一底图样式（远山黛）
-  var FOLLOW_MIN_MS = 420;         // 回放跟随平移的最小间隔，避免逐帧平移拖垮瓦片加载
-  var lastFollowAt = 0;
+  var FOLLOW_OCC_PAD = 12;         // 遮挡判定：遮挡物边界外扩像素，避免车辆贴边被盖住
   var followPans = 0;
   var carLabelKey = '';            // 车辆文字缓存，避免每帧重建 DOM
   var dayAxis = null;        // 当前日采样点的压缩轴（相对当天起点）
@@ -1556,67 +1555,46 @@
     applyView(computeView());
   }
 
-  // 回放时保持当前车辆可见：计算未被左侧面板、底部回放条、顶部图例遮挡的安全区
-  // （坐标以地图容器 #track-amap 为基准）
-  function carSafeRect() {
-    var el = $('track-amap');
-    if (!el) return null;
-    var r = el.getBoundingClientRect();
-    if (!(r.width > 0 && r.height > 0)) return null;
-    var left = 16, right = 16, top = 16, bottom = 16;
-    var body = $('track-body');
-    var panel = document.querySelector('.track-panel');
-    if (panel && body && !body.classList.contains('panel-hidden')) {
-      var pr = panel.getBoundingClientRect();
-      if (pr.width > 0) left = Math.max(left, pr.right - r.left + 14);
-    }
-    var player = document.querySelector('.track-player');
-    if (player) {
-      var pl = player.getBoundingClientRect();
-      if (pl.height > 0) bottom = Math.max(bottom, r.bottom - pl.top + 14);
-    }
-    var legend = document.querySelector('.track-body .map-legend');
-    if (legend) {
-      var lg = legend.getBoundingClientRect();
-      if (lg.height > 0) top = Math.max(top, lg.bottom - r.top + 14);
-    }
-    return { left: left, right: right, top: top, bottom: bottom, w: r.width, h: r.height };
+  // 回放跟随：仅当车辆「移出地图画布」或「被左侧面板/底部播放器/顶部图例遮挡」时，
+  // 才把车辆坐标设为地图中心（不改变缩放）。用户手动拖动地图后，只要车辆仍在可见区域
+  // 且未被遮挡，绝不重新居中，保留用户当前的浏览位置。
+  // 车辆在安全区/接近边缘时不做任何移动，也无需限频，避免拖垮瓦片加载。
+  function pointInRect(rc, cx, cy, pad) {
+    return rc.width > 0 && rc.height > 0 &&
+      cx >= rc.left - pad && cx <= rc.right + pad &&
+      cy >= rc.top - pad && cy <= rc.bottom + pad;
   }
 
-  // 回放跟随：车辆「即将」被左侧面板/底部播放器/顶部图例遮挡，或即将移出地图画布时，
-  // 主动把车辆坐标设为地图中心，让车辆回到完整可见的视野中央（不改变缩放）。
-  // 关键：不能每帧 setCenter——高倍缩放下会变成 60+/秒，持续触发/中断瓦片请求，
-  // 导致底图瓦片加载不出来（底图消失）或触发高德限流，所以居中时限频（FOLLOW_MIN_MS）。
-  // 车辆安稳处在安全区中央地带时完全不动地图。
-  var FOLLOW_WARN_PX = 64;         // 距安全区边界还有该像素数时即视为「即将」遮挡/出界
+  function carOccluded(px, rect) {
+    var cx = rect.left + px.x, cy = rect.top + px.y;
+    var body = $('track-body');
+    // 左侧车辆列表面板（展开时遮挡地图左侧）
+    if (body && !body.classList.contains('panel-hidden')) {
+      var panel = document.querySelector('.track-panel');
+      if (panel && pointInRect(panel.getBoundingClientRect(), cx, cy, FOLLOW_OCC_PAD)) return true;
+    }
+    // 底部回放控制条
+    var player = document.querySelector('.track-player');
+    if (player && pointInRect(player.getBoundingClientRect(), cx, cy, FOLLOW_OCC_PAD)) return true;
+    // 右上角道路吸附信息条
+    var snapbar = document.querySelector('.track-body .snap-bar');
+    if (snapbar && pointInRect(snapbar.getBoundingClientRect(), cx, cy, FOLLOW_OCC_PAD)) return true;
+    return false;
+  }
+
   function keepCarVisible(carPos) {
     if (!map || !carPos || !mapReady) return;
-    var rect = carSafeRect();
-    if (!rect) return;
+    var el = $('track-amap');
+    if (!el) return;
+    var rect = el.getBoundingClientRect();
+    if (!(rect.width > 0 && rect.height > 0)) return;
     var px;
     try { px = map.lngLatToContainer(carPos); } catch (e) { return; }
     if (!px || !isFinite(px.x) || !isFinite(px.y)) return;
 
-    // 安全区：扣除左面板、底部播放器、顶部图例后的可视矩形
-    var minX = rect.left + 16, maxX = rect.w - rect.right - 16;
-    var minY = rect.top + 16, maxY = rect.h - rect.bottom - 16;
-    if (maxX < minX) { minX = maxX = (rect.left + rect.w - rect.right) / 2; }
-    if (maxY < minY) { minY = maxY = (rect.top + rect.h - rect.bottom) / 2; }
-
-    // 预警带：安全区再向内收缩 FOLLOW_WARN_PX，车辆进入即触发居中
-    var warnMinX = minX + FOLLOW_WARN_PX, warnMaxX = maxX - FOLLOW_WARN_PX;
-    var warnMinY = minY + FOLLOW_WARN_PX, warnMaxY = maxY - FOLLOW_WARN_PX;
-    if (warnMaxX < warnMinX) { warnMinX = warnMaxX = (minX + maxX) / 2; }
-    if (warnMaxY < warnMinY) { warnMinY = warnMaxY = (minY + maxY) / 2; }
-
-    var offCanvas = px.x < 0 || px.x > rect.w || px.y < 0 || px.y > rect.h;
-    var nearEdge = px.x < warnMinX || px.x > warnMaxX || px.y < warnMinY || px.y > warnMaxY;
-    if (!offCanvas && !nearEdge) return; // 车辆安稳落在可视区中央，保持地图不动
-
-    // 出画布/跨天跳点属于突发大位移，立即居中；一般接近边缘则遵守限频。
-    var now = Date.now();
-    if (!offCanvas && now - lastFollowAt < FOLLOW_MIN_MS) return;
-    lastFollowAt = now;
+    // 车辆已移出地图画布（容器范围）→ 必须跟随
+    var offCanvas = px.x < 0 || px.x > rect.width || px.y < 0 || px.y > rect.height;
+    if (!offCanvas && !carOccluded(px, rect)) return;
 
     // 将车辆坐标设为地图中心；immediately=true 跳过平滑动画，回放时一步到位
     try {
