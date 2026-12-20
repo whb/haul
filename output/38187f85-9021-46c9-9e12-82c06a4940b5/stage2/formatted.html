@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>HAUL 轨迹文件清洗算法说明</title>
+<meta name="docx-page-size" content="A4">
+<style>
+:root {
+  --fs-cover-title: 30pt;
+  --fs-cover-sub: 14pt;
+  --fs-cover-kicker: 11pt;
+  --fs-h1: 19pt;
+  --fs-h2: 14.5pt;
+  --fs-h3: 12.5pt;
+  --fs-body: 12pt;
+  --fs-table: 10.5pt;
+  --fs-small: 10pt;
+  --fs-code: 9.5pt;
+  --ff-body: "Microsoft YaHei", "微软雅黑", "SimSun", sans-serif;
+  --ff-heading: "Microsoft YaHei", "微软雅黑", "SimHei", sans-serif;
+  --ff-mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
+  --lh-body: 1.72;
+  --lh-heading: 1.35;
+  --fw-bold: 700;
+  --fw-normal: 400;
+  --color-primary: #0F766E;
+  --color-primary-dark: #0B4741;
+  --color-text: #1F2933;
+  --color-muted: #5F6B73;
+  --color-border: #D5DDDC;
+  --color-bg: #F6F8F8;
+  --color-card: #EEF5F4;
+  --color-table-head: #E6F0EF;
+  --color-code-bg: #F4F7F7;
+  --color-cover-band: #E4EEEC;
+  --color-h2: #0E5A53;
+  --flow-fill: #EAF2F1;
+  --flow-border: #2C6E67;
+  --spacing-paragraph: 0.55em;
+  --spacing-block: 1em;
+  --spacing-section: 1.4em;
+  --margin-page: 2.3cm;
+  --page-content-width: 16.2cm;
+}
+
+@page {
+  size: A4;
+  margin: 2.3cm 2.3cm 2.1cm 2.3cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: var(--ff-body);
+    font-size: var(--fs-small);
+    color: var(--color-muted);
+  }
+}
+@page cover {
+  size: A4;
+  margin: 2.3cm 2.3cm 2.1cm 2.3cm;
+  @bottom-center { content: none; }
+}
+section[role="cover"] { page: cover; }
+
+html, body { padding: 0; }
+body {
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+  color: var(--color-text);
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+/* 封面 */
+.cover-kicker {
+  margin: 3.2cm 0 0.6cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-kicker);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.12em;
+  color: var(--color-primary);
+}
+.cover-title {
+  margin: 0 0 0.5cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-title);
+  font-weight: var(--fw-bold);
+  line-height: 1.28;
+  color: var(--color-text);
+}
+.cover-sub {
+  margin: 0 0 1.2cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-cover-sub);
+  font-weight: var(--fw-normal);
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+.cover-band {
+  margin: 0 0 1.1cm 0;
+  padding: 10px 14px;
+  text-align: left;
+  text-indent: 0;
+  background: var(--color-cover-band);
+  border-left: 4px solid var(--color-primary);
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  line-height: 1.7;
+  color: var(--color-primary-dark);
+}
+.cover-meta {
+  margin: 0.25cm 0 0 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  line-height: 1.9;
+  color: var(--color-muted);
+}
+.cover-foot {
+  margin: 2.4cm 0 0 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.08em;
+  color: var(--color-primary-dark);
+}
+
+/* 目录 */
+.toc-title {
+  margin: 0.2cm 0 0.5cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary-dark);
+}
+.toc-list, .toc-list ol, .toc-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.toc-list li {
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  line-height: 1.85;
+  color: var(--color-text);
+}
+.toc-list > li {
+  font-weight: var(--fw-bold);
+  margin-top: 0.15em;
+}
+.toc-list ol {
+  margin-left: 1.4em;
+}
+.toc-list ol li {
+  font-weight: var(--fw-normal);
+  color: var(--color-muted);
+}
+.toc-list a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* 正文标题 */
+section[role="body"] h1 {
+  margin: 1.15cm 0 0.45cm 0;
+  padding-bottom: 0.14cm;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  color: var(--color-primary-dark);
+  border-bottom: 1.5pt solid var(--color-border);
+}
+section[role="body"] h2 {
+  margin: 0.72cm 0 0.28cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  color: var(--color-h2);
+}
+section[role="body"] h3 {
+  margin: 0.5cm 0 0.2cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  color: var(--color-primary);
+}
+section[role="body"] p {
+  margin: 0 0 var(--spacing-paragraph) 0;
+  text-align: justify;
+  text-indent: 2em;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+}
+section[role="body"] ul, section[role="body"] ol {
+  margin: 0.15em 0 0.65em 0;
+  padding: 0;
+}
+section[role="body"] li {
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+  margin: 0 0 0.12em 0;
+}
+.note {
+  font-size: var(--fs-small);
+  color: var(--color-muted);
+}
+.lead-card {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.3cm 0 0.55cm 0;
+}
+.lead-card td {
+  padding: 12px 14px;
+  background: var(--color-card);
+  border: 0.75pt solid var(--color-border);
+  border-left: 3pt solid var(--color-primary);
+}
+.lead-card p {
+  margin: 0 0 0.25em 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: 1.68;
+  color: var(--color-text);
+}
+.lead-card .lead-title {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary-dark);
+  margin-bottom: 0.3em;
+}
+.lead-card ul {
+  margin: 0;
+  padding: 0;
+}
+.lead-card li {
+  margin: 0 0 0.2em 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: 1.68;
+  color: var(--color-text);
+}
+
+/* 表格 */
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.25cm 0 0.5cm 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  line-height: 1.55;
+  color: var(--color-text);
+}
+table.data caption {
+  caption-side: top;
+  text-align: left;
+  padding: 0 0 0.3em 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-bold);
+  color: var(--color-muted);
+}
+table.data th {
+  padding: 5px 8px;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  font-weight: var(--fw-bold);
+  color: var(--color-text);
+  background: var(--color-table-head);
+  border: 0.75pt solid var(--color-border);
+  vertical-align: top;
+}
+table.data td {
+  padding: 5px 8px;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  font-weight: var(--fw-normal);
+  line-height: 1.55;
+  color: var(--color-text);
+  border: 0.75pt solid var(--color-border);
+  vertical-align: top;
+}
+table.data td b, table.data th b { font-weight: var(--fw-bold); }
+.tbl-note {
+  margin: -0.35cm 0 0.5cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  color: var(--color-muted);
+}
+
+/* 代码 */
+pre.code {
+  margin: 0.2cm 0 0.5cm 0;
+  padding: 9px 11px;
+  background: var(--color-code-bg);
+  border: 0.75pt solid var(--color-border);
+  font-family: var(--ff-mono);
+  font-size: var(--fs-code);
+  line-height: 1.55;
+  color: var(--color-text);
+  white-space: pre-wrap;
+}
+pre.code code {
+  font-family: var(--ff-mono);
+  font-size: var(--fs-code);
+  color: var(--color-text);
+}
+
+/* 图 */
+.fig-wrap {
+  margin: 0.25cm 0 0.35cm 0;
+  text-align: center;
+  text-indent: 0;
+}
+.fig-cap {
+  margin: 0 0 0.5cm 0;
+  text-align: center;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  color: var(--color-muted);
+}
+</style>
+</head>
+<body>
+
+<section role="cover">
+  <p class="cover-kicker">技术文档 · 算法说明</p>
+  <p class="cover-title">HAUL 轨迹文件清洗算法说明</p>
+  <p class="cover-sub">基于设备时间的 GPS 轨迹异常点识别、剔除与版本化重清洗</p>
+  <p class="cover-band">适用读者：维护轨迹导入、清洗与回放功能的后端 / 前端工程师。读完可掌握清洗规则、参数含义、版本回填机制与实测效果。</p>
+  <p class="cover-meta">算法版本：v3（CleanVersion = 3）<br>核心代码：internal/track/clean.go<br>数据载体：SQLite（data/haul.db）<br>数据规模：52 份轨迹文件 / 963,218 个原始轨迹点<br>文档日期：2026-12-18</p>
+  <p class="cover-foot">HAUL 车队管理系统</p>
+</section>
+
+<section role="cover">
+<nav class="doc-toc" aria-label="文档目录">
+  <p class="toc-title">目录</p>
+  <ol class="toc-list">
+    <li><a href="#section-1">一、背景与目标</a>
+      <ol>
+        <li><a href="#sub-1-1">（一）业务背景与数据特征</a></li>
+        <li><a href="#sub-1-2">（二）四类待清洗问题</a></li>
+        <li><a href="#sub-1-3">（三）设计原则</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-2">二、清洗流水线</a>
+      <ol>
+        <li><a href="#sub-2-1">（一）解析与规范化</a></li>
+        <li><a href="#sub-2-2">（二）流水线与数据落库</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-3">三、异常判定规则</a>
+      <ol>
+        <li><a href="#sub-3-1">（一）判定基准：可信锚点与物理连续性</a></li>
+        <li><a href="#sub-3-2">（二）四类异常规则</a></li>
+        <li><a href="#sub-3-3">（三）逐点判定流程</a></li>
+        <li><a href="#sub-3-4">（四）重锚保护机制</a></li>
+        <li><a href="#sub-3-5">（五）阈值参数</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-4">四、版本化与全量重清洗</a>
+      <ol>
+        <li><a href="#sub-4-1">（一）算法版本演进</a></li>
+        <li><a href="#sub-4-2">（二）启动回填与时间基准统一</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-5">五、异常段的组织与展示</a>
+      <ol>
+        <li><a href="#sub-5-1">（一）异常段合并与代表点</a></li>
+        <li><a href="#sub-5-2">（二）清洗页前后对比</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-6">六、实测效果</a>
+      <ol>
+        <li><a href="#sub-6-1">（一）总体清洗结果</a></li>
+        <li><a href="#sub-6-2">（二）切换设备时间前后的对比</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-7">七、边界、限制与调参建议</a>
+      <ol>
+        <li><a href="#sub-7-1">（一）已知限制</a></li>
+        <li><a href="#sub-7-2">（二）调参原则</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-8">八、代码结构与维护</a>
+      <ol>
+        <li><a href="#sub-8-1">（一）核心文件与职责</a></li>
+        <li><a href="#sub-8-2">（二）修改与验证步骤</a></li>
+      </ol>
+    </li>
+  </ol>
+</nav>
+</section>
+
+<section role="body" data-page-restart="1">
+
+<table class="lead-card">
+  <tbody>
+  <tr>
+    <td>
+      <p class="lead-title">TL;DR · 核心要点</p>
+      <ul>
+        <li>清洗只“剔除异常点”，不改写、不平滑坐标；原始点永久保留，清洗结果独立存于 <code>track_points_clean</code> 与 <code>track_removed_points</code> 两张表，可随时回溯。</li>
+        <li>时间基准统一为设备时间 <code>device_time</code>；设备时间缺失或无法解析的点单独归类为 <code>time-empty</code>（时间为空），不回退服务器时间，也不混入位移跳变。</li>
+        <li>判定围绕“上一个可信点”展开：往返漂移、位移-时间不一致、里程表倒流三类规则命中即剔除，且每条剔除记录都保留原因、锚点与偏离距离。</li>
+        <li>连续 4 个以上彼此自洽、跨度不少于 30 秒、位移不少于 500 米的候选链会触发“重锚”，作为新的可信行驶段保留，避免误删真实驶离。</li>
+        <li>算法版本为 v3；修改规则或阈值必须自增 <code>CleanVersion</code>，服务启动时自动对旧版本文件执行全量重清洗。当前 52 份文件、963,218 个原始点，剔除 4,284 点（0.44%）。</li>
+      </ul>
+    </td>
+  </tr>
+  </tbody>
+</table>
+
+<h1 id="section-1">一、背景与目标</h1>
+
+<h2 id="sub-1-1">（一）业务背景与数据特征</h2>
+<p>HAUL 车队管理系统通过导入定位平台导出的 Excel 轨迹文件（<code>.xlsx</code>，部分文件虽为 <code>.xlsx</code> 扩展名但实际是旧版 OLE2 <code>.xls</code>）来管理车辆历史轨迹。每行对应一个轨迹点，核心字段包括：序号、车牌号码、所属客户、服务器时间、设备时间、速度（km/h）、方向、总里程（km）、经度、纬度、位置、状态、报警。</p>
+<p>原始数据存在两类与“车辆真实运动”无关的噪声。第一类是定位漂移：卫星信号在楼宇、隧道、高架附近被反射或失锁，坐标短时跳出去又跳回，速度与里程表几乎不变。第二类是时间字段异常：服务器时间存在乱序、重复与回跳，早期版本按服务器时间排序时，正常轨迹点会被误判为物理上不可能的位移跳变。此外还存在总里程倒流、设备时间缺失或无法解析等情况。</p>
+<p>清洗的目标不是“造出一条好看的线”，而是从原始点中识别并剔除上述噪声点，让轨迹回放、里程统计和异常段排查建立在可信点上。所有清洗逻辑集中在 <code>internal/track/clean.go</code>，由后端在导入和启动回填时全量执行，前端只负责展示。</p>
+
+<h2 id="sub-1-2">（二）四类待清洗问题</h2>
+<p>结合数据特征，算法定义四类异常，内部编码在整个系统中固定不变：</p>
+<ul>
+  <li><code>drift</code>（往返漂移）：坐标短时偏离可信点，但里程表几乎不动且车速很低，随后很快又回到原位；</li>
+  <li><code>jump</code>（位移跳变）：相邻可信点与当前点的位移超过“基础容差 + 最高合理速度 × 时间差”的上限，物理上不可能；</li>
+  <li><code>odo-back</code>（里程表倒流）：总里程相对可信点明显回退，同时坐标也发生较大位移；</li>
+  <li><code>time-empty</code>（时间为空）：设备时间缺失或格式无法解析，不能参与任何基于时间差的判定。</li>
+</ul>
+
+<h2 id="sub-1-3">（三）设计原则</h2>
+<p>算法在“少删”与“删净”之间整体偏保守，遵循四条原则：</p>
+<ul>
+  <li><strong>只剔除不改写</strong>：不插值、不纠偏、不修改任何坐标与里程数值，保留原貌才有审计价值；</li>
+  <li><strong>可追溯</strong>：每个被剔除的点记录原因、判定锚点的原始序号与坐标、偏离距离，便于在清洗页逐段核对；</li>
+  <li><strong>版本化</strong>：清洗结果带算法版本号；规则调整后自增版本，启动时自动重清洗旧版本文件，不需要手工清库；</li>
+  <li><strong>时间基准唯一</strong>：排序、判定、展示、文件起止时间统一只使用设备时间，避免同一份数据在不同页面出现不一致的时间线。</li>
+</ul>
+
+<h1 id="section-2">二、清洗流水线</h1>
+
+<h2 id="sub-2-1">（一）解析与规范化</h2>
+<p>解析入口为 <code>track.ParseFile</code>。程序先读取文件头 8 个字节判断是否为 OLE2 复合文档（魔数 <code>D0 CF 11 E0</code>）：是则走旧版 <code>.xls</code> 解析器，否则按 <code>.xlsx</code> 解析。两种格式都只取第一个工作表，逐行读取；表头行通过别名映射定位各列（例如“车牌号码 / 车牌”“总里程(km) / 总里程”），至少能定位经度、纬度两列才视为轨迹表。</p>
+<p>构造轨迹点时做三层清洗前的规范化：经纬度必须能解析为数字，且不能是 <code>(0, 0)</code> 或超出经纬度合法范围；时间字段同时兼容 Excel 日期序列号（基准 1899-12-30）与多种常见文本格式；速度四舍五入为整数，里程解析为浮点数。无法解析经纬度的行直接跳过。</p>
+<p>文件解析完成后，<code>finalize</code> 按设备时间对全部点做稳定排序：设备时间非空的点按时间升序排列，时间相同的保持原有先后；设备时间为空的点保持相对顺序并排在末尾。文件级元数据（车牌、所属客户）优先取行内值，取不到时用车牌或文件名兜底。同一阶段还计算文件摘要：点数、起止时间、里程与最高速度，其中起止时间只统计设备时间非空的点，里程累加时忽略相邻距离不小于 5 公里的漂移跳变。</p>
+
+<h2 id="sub-2-2">（二）流水线与数据落库</h2>
+<p>清洗在内存中完成后，与原始点、异常点在同一个数据库事务内分表落库。同一车牌加同一来源文件被重复导入时，先删除旧文件在三张表中的全部记录再写入，保证幂等。写入完成后更新轨迹文件记录的清洗点数、剔除点数、清洗时间与算法版本。</p>
+
+<div data-flowchart data-width="600" data-height="520" style="margin-left:auto;margin-right:auto">
+  <div data-node="s" data-shape="flowChartTerminator" data-x="200" data-y="0" data-w="200" data-h="40" style="background:var(--flow-fill);border-color:var(--flow-border)">读取轨迹文件</div>
+  <div data-node="p1" data-shape="flowChartProcess" data-x="200" data-y="66" data-w="200" data-h="46" style="background:var(--flow-fill);border-color:var(--flow-border)">按魔数识别格式并解析</div>
+  <div data-node="p2" data-shape="flowChartProcess" data-x="200" data-y="142" data-w="200" data-h="46" style="background:var(--flow-fill);border-color:var(--flow-border)">过滤无效坐标与空行</div>
+  <div data-node="p3" data-shape="flowChartProcess" data-x="200" data-y="218" data-w="200" data-h="46" style="background:var(--flow-fill);border-color:var(--flow-border)">按设备时间稳定排序</div>
+  <div data-node="p4" data-shape="flowChartProcess" data-x="200" data-y="294" data-w="200" data-h="46" style="background:var(--flow-fill);border-color:var(--flow-border)">逐点执行清洗规则</div>
+  <div data-node="kl" data-shape="flowChartProcess" data-x="20" data-y="382" data-w="240" data-h="54" style="background:var(--flow-fill);border-color:var(--flow-border)">保留点写入 clean 表</div>
+  <div data-node="kr" data-shape="flowChartProcess" data-x="340" data-y="382" data-w="240" data-h="54" style="background:var(--flow-fill);border-color:var(--flow-border)">异常点写入 removed 表</div>
+  <div data-node="e" data-shape="flowChartTerminator" data-x="180" data-y="466" data-w="240" data-h="44" style="background:var(--flow-fill);border-color:var(--flow-border)">更新统计与清洗版本</div>
+  <div data-edge data-from="s" data-to="p1"></div>
+  <div data-edge data-from="p1" data-to="p2"></div>
+  <div data-edge data-from="p2" data-to="p3"></div>
+  <div data-edge data-from="p3" data-to="p4"></div>
+  <div data-edge data-from="p4" data-to="kl"></div>
+  <div data-edge data-from="p4" data-to="kr"></div>
+  <div data-edge data-from="kl" data-to="e"></div>
+  <div data-edge data-from="kr" data-to="e"></div>
+</div>
+<p class="fig-cap">图 1 轨迹文件解析、清洗与分表落库流程（启动回填复用同一套内存清洗与事务写入逻辑）</p>
+
+<table class="data">
+  <caption>表 1 清洗相关的数据表职责</caption>
+  <thead>
+    <tr><th style="width:26%">数据表</th><th>存储内容</th><th style="width:28%">关键字段</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>track_files</td><td>文件级元数据与清洗统计</td><td>point_count、clean_point_count、removed_count、cleaned_at、clean_version、start_time、end_time</td></tr>
+    <tr><td>track_points</td><td>原始轨迹点，导入后不再修改</td><td>raw 序号 seq、server_time、device_time、speed、odometer、lng、lat</td></tr>
+    <tr><td>track_points_clean</td><td>清洗后保留的轨迹点，用于回放与统计</td><td>raw_id、raw_seq、device_time、坐标与速度</td></tr>
+    <tr><td>track_removed_points</td><td>被剔除的异常点，用于清洗页核对</td><td>reason、anchor_raw_seq、anchor_lng、anchor_lat、deviation_m</td></tr>
+  </tbody>
+</table>
+
+<h1 id="section-3">三、异常判定规则</h1>
+
+<h2 id="sub-3-1">（一）判定基准：可信锚点与物理连续性</h2>
+<p>算法按原始顺序逐点扫描，维护“最后被保留的点”作为可信锚点（anchor）。每个新点只与当前可信点比较，而不与前一个原始点比较，这样单点漂移不会污染后续判定。两点间距离使用 Haversine 球面距离，地球半径取 6371 公里，结果换算为米。</p>
+<p>“物理连续”是位移类判定的统一门槛：设两点距离为 <code>d</code> 米、时间差为 <code>dt</code> 秒，若 <code>d ≤ 200 + (160 ÷ 3.6) × dt</code>，认为车辆以不超过 160 km/h 的速度在时间差内可达；其中为基础容差 200 米，用来吸收低速与停车时的定位抖动。时间差为负时按 0 处理，只靠 200 米基础容差兜底。</p>
+
+<h2 id="sub-3-2">（二）四类异常规则</h2>
+<p>每个点按固定优先级依次判定：先单独处理时间为空，再检查往返漂移，最后检查物理连续性与里程表倒流。任一规则命中即记入剔除列表，未命中则保留并成为新的可信锚点。</p>
+
+<table class="data">
+  <caption>表 2 四类异常的判定条件与处理方式</caption>
+  <thead>
+    <tr><th style="width:16%">异常类型</th><th style="width:14%">内部编码</th><th>判定条件（相对可信锚点）</th><th style="width:20%">处理方式</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>时间为空</td><td>time-empty</td><td>设备时间为零值（字段缺失或格式无法解析）；不参与位移判定，也不能作为可信锚点</td><td>直接剔除并单独计数</td></tr>
+    <tr><td>往返漂移</td><td>drift</td><td>距离大于 350 米、里程表变化绝对值小于 0.15 公里、速度不大于 10 km/h，且当前点之后 12 个点内存在距锚点 150 米以内的点</td><td>剔除当前点，锚点不变</td></tr>
+    <tr><td>位移跳变</td><td>jump</td><td>距离大于 200 米 + 160 km/h × 时间差（秒）；时间差为负按 0 计</td><td>剔除当前点，锚点不变</td></tr>
+    <tr><td>里程表倒流</td><td>odo-back</td><td>总里程相对锚点回退超过 0.25 公里，且两点距离大于 200 米（位移已通过跳跃上限检查）</td><td>剔除当前点，锚点不变</td></tr>
+  </tbody>
+</table>
+<p>判定顺序本身也是规则的一部分。往返漂移必须先于位移跳变判断，否则“跳出去又跳回”的点会先被归类为位移跳变，丢失漂移这一语义；里程表倒流放在位移检查之后，是因为里程回退且位移很大时，优先当作不可能的位移跳变处理，只有位移尚在合理范围、仅里程数据异常时才归为倒流。</p>
+
+<h2 id="sub-3-3">（三）逐点判定流程</h2>
+<p>下图展示单个点的判定顺序。对每个点，时间缺失优先短路；其余规则共享同一个可信锚点，全部未命中则保留并推进锚点。</p>
+
+<div data-flowchart data-width="610" data-height="612" style="margin-left:auto;margin-right:auto">
+  <div data-node="s" data-shape="flowChartTerminator" data-x="140" data-y="0" data-w="220" data-h="40" style="background:var(--flow-fill);border-color:var(--flow-border)">取出当前点 p</div>
+  <div data-node="d1" data-shape="flowChartDecision" data-x="140" data-y="66" data-w="220" data-h="76" style="background:var(--flow-fill);border-color:var(--flow-border)">设备时间为空？</div>
+  <div data-node="r0" data-shape="flowChartProcess" data-x="430" data-y="80" data-w="160" data-h="50" style="background:var(--flow-fill);border-color:var(--flow-border)">记 time-empty</div>
+  <div data-node="d2" data-shape="flowChartDecision" data-x="140" data-y="182" data-w="220" data-h="76" style="background:var(--flow-fill);border-color:var(--flow-border)">疑似往返漂移？</div>
+  <div data-node="r1" data-shape="flowChartProcess" data-x="430" data-y="196" data-w="160" data-h="50" style="background:var(--flow-fill);border-color:var(--flow-border)">记 drift</div>
+  <div data-node="d3" data-shape="flowChartDecision" data-x="140" data-y="302" data-w="220" data-h="76" style="background:var(--flow-fill);border-color:var(--flow-border)">位移超限？</div>
+  <div data-node="r2" data-shape="flowChartProcess" data-x="430" data-y="316" data-w="160" data-h="50" style="background:var(--flow-fill);border-color:var(--flow-border)">记 jump</div>
+  <div data-node="d4" data-shape="flowChartDecision" data-x="140" data-y="422" data-w="220" data-h="76" style="background:var(--flow-fill);border-color:var(--flow-border)">里程表倒流？</div>
+  <div data-node="r3" data-shape="flowChartProcess" data-x="430" data-y="436" data-w="160" data-h="50" style="background:var(--flow-fill);border-color:var(--flow-border)">记 odo-back</div>
+  <div data-node="k" data-shape="flowChartProcess" data-x="140" data-y="540" data-w="220" data-h="48" style="background:var(--flow-fill);border-color:var(--flow-border)">保留并设为新锚点</div>
+  <div data-edge data-from="s" data-to="d1"></div>
+  <div data-edge data-from="d1" data-to="r0" data-label="是"></div>
+  <div data-edge data-from="d1" data-to="d2" data-label="否"></div>
+  <div data-edge data-from="d2" data-to="r1" data-label="是"></div>
+  <div data-edge data-from="d2" data-to="d3" data-label="否"></div>
+  <div data-edge data-from="d3" data-to="r2" data-label="是"></div>
+  <div data-edge data-from="d3" data-to="d4" data-label="否"></div>
+  <div data-edge data-from="d4" data-to="r3" data-label="是"></div>
+  <div data-edge data-from="d4" data-to="k" data-label="否"></div>
+</div>
+<p class="fig-cap">图 2 单点判定顺序：时间为空短路先行，其后依次检查漂移、位移与里程表倒流，全部未命中才保留</p>
+
+<p>核心循环可以压缩为下面这段 Go 代码（摘自 <code>internal/track/clean.go</code> 并做了删节，仅保留判定主干）：</p>
+
+<pre class="code" data-lang="go"><code>for i := 0; i &lt; n; i++ {
+    p := points[i]
+    if p.Time.IsZero() {                       // 1) 时间为空
+        removed = append(removed, CleanRemoval{Index: i, Reason: ReasonTimeEmpty, AnchorIndex: -1})
+        continue
+    }
+    if len(kept) == 0 {                        // 首个有效点直接作为锚点
+        kept = append(kept, i)
+        continue
+    }
+    anchor := points[kept[len(kept)-1]]
+    d, dodo := cleanDistM(anchor, p), p.Odometer-anchor.Odometer
+    bad := ""
+    if d &gt; cleanFarM &amp;&amp; math.Abs(dodo) &lt; cleanOdoEps &amp;&amp; p.Speed &lt;= cleanSpeedEps {
+        for j := i + 1; j &lt; i+1+cleanLookahead &amp;&amp; j &lt; n; j++ {
+            if cleanDistM(anchor, points[j]) &lt; cleanReturnM {
+                bad = ReasonDrift               // 2) 跳出去又跳回
+                break
+            }
+        }
+    }
+    if bad == "" {
+        if ok, reason := cleanCompatible(anchor, p); !ok {
+            bad = reason                       // 3) jump / 4) odo-back
+        }
+    }
+    if bad == "" {
+        kept = append(kept, i)                 // 保留并推进锚点
+    }
+    // 被拒点进入候选链，满足条件时触发重锚（略）
+}</code></pre>
+
+<h2 id="sub-3-4">（四）重锚保护机制</h2>
+<p>只用固定的旧锚点判定会有一个风险：当车辆休息很久后重新出发，或文件拼接处时间跨度较大时，新位置相对旧锚点的位移可能超过上限，导致一段真实行驶被当成异常连续剔除。重锚机制用来识别“这其实是一段新的正常行驶”。</p>
+<p>被拒绝的点不会立即丢弃，而是先进入候选链。如果当前被拒点与链上最后一个点之间满足物理连续性（位移与时间差自洽），就追加到链中；不自洽则清空候选链，从当前点重新累积。当候选链长度达到 4 个点后，检查三项条件：首末点时间跨度不少于 30 秒、首点相对当前锚点的里程差不超过 2.5 公里、链首末位移不少于 500 米。三项同时成立，说明车辆确实在稳定移动，于是把整条候选链全部恢复为保留点，并以链中最后一个点作为新的可信锚点；否则候选链保持“待定”，继续累积或在下一次不连续时整体确认为剔除。</p>
+<p>这一设计把“短时尖刺”和“持续行驶”区分开：漂移或单点异常通常无法凑出 4 个彼此自洽且移动 500 米以上的点，而真实驶离在休息结束后几十秒内即可满足条件。</p>
+
+<h2 id="sub-3-5">（五）阈值参数</h2>
+<p>全部阈值集中定义在 <code>internal/track/clean.go</code> 顶部，命名带单位后缀，便于检索与调整。</p>
+
+<table class="data">
+  <caption>表 3 清洗算法阈值与参数</caption>
+  <thead>
+    <tr><th style="width:30%">参数</th><th style="width:16%">取值</th><th>作用</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>cleanFarM</td><td>350 米</td><td>往返漂移的离群距离下限</td></tr>
+    <tr><td>cleanReturnM</td><td>150 米</td><td>回跳判定：后续点回到锚点该距离内视为“跳回”</td></tr>
+    <tr><td>cleanLookahead</td><td>12 个点</td><td>回跳查找窗口（当前点之后向后看 12 个点）</td></tr>
+    <tr><td>cleanOdoEps</td><td>0.15 公里</td><td>漂移时允许的里程表变化绝对值上限</td></tr>
+    <tr><td>cleanSpeedEps</td><td>10 km/h</td><td>漂移判定中的低速阈值</td></tr>
+    <tr><td>cleanMaxSpeedKmh</td><td>160 km/h</td><td>物理合理速度上限，用于位移-时间一致性门限</td></tr>
+    <tr><td>cleanGateBaseM</td><td>200 米</td><td>位移判定基础容差，同时是里程倒流的位移下限</td></tr>
+    <tr><td>cleanOdoBackKm</td><td>0.25 公里</td><td>里程表倒流阈值</td></tr>
+    <tr><td>cleanReanchorPoints</td><td>4 个点</td><td>触发重锚检查所需的最少连续候选点数</td></tr>
+    <tr><td>cleanReanchorSpanS</td><td>30 秒</td><td>重锚候选链的最短时间跨度</td></tr>
+    <tr><td>cleanReanchorOdoKm</td><td>2.5 公里</td><td>候选链起点与当前锚点的里程差上限</td></tr>
+    <tr><td>cleanReanchorMoveM</td><td>500 米</td><td>候选链首末位移下限，确认确实在移动</td></tr>
+  </tbody>
+</table>
+
+<h1 id="section-4">四、版本化与全量重清洗</h1>
+
+<h2 id="sub-4-1">（一）算法版本演进</h2>
+<p>算法行为改动后，如果只改代码而不重算历史数据，库里会同时存在不同规则产出的结果。为避免这种不一致，<code>track.CleanVersion</code> 作为唯一版本号，写入每份文件的 <code>clean_version</code> 字段。</p>
+
+<table class="data">
+  <caption>表 4 清洗版本变化</caption>
+  <thead>
+    <tr><th style="width:12%">版本</th><th>时间基准与规则变化</th><th style="width:30%">动机</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>v1</td><td>原型算法的 Go 移植：支持漂移、位移跳变、里程倒流三类异常，按服务器时间排序与判定</td><td>建立基础清洗能力与前后对比展示</td></tr>
+    <tr><td>v2</td><td>排序、时间差判定、文件起止时间统一改用设备时间 <code>device_time</code>，不再以服务器时间作为判定基准</td><td>服务器时间存在乱序、重复与回跳，导致大量正常点被误判为跳变</td></tr>
+    <tr><td>v3</td><td>设备时间缺失或无法解析的点单独归为 <code>time-empty</code>，直接剔除且不作锚点；不再回退服务器时间</td><td>把“时间缺失”与“位移跳变”区分开，避免时间缺失污染位移判定</td></tr>
+  </tbody>
+</table>
+
+<h2 id="sub-4-2">（二）启动回填与时间基准统一</h2>
+<p>服务启动时调用 <code>handlers.BackfillTrackCleaning</code>，查询 <code>clean_version</code> 小于当前版本的文件，逐份重新清洗。每份文件在独立事务内完成：读取原始点（按设备时间排序，空值排最后）；在内存中执行 <code>track.Clean</code>；删除旧的清洗点与异常点记录；重新写入两张表并更新文件统计与版本号；最后按设备时间重算文件起止时间，只统计设备时间非空的点。任一步失败都会回滚该文件并记录日志，继续处理其余文件；回填过程每完成 5 份输出一次进度日志。</p>
+<p>时间基准的切换覆盖所有环节：原始点查询的 <code>ORDER BY</code> 先按设备时间是否为空分组再按时间排序；按天统计只取有设备时间的点；异常段起止时间、气泡显示、轨迹回放接口的时间字段均只取设备时间。这样同一份轨迹在列表、回放、清洗页上看到的是同一条时间线。</p>
+
+<h1 id="section-5">五、异常段的组织与展示</h1>
+
+<h2 id="sub-5-1">（一）异常段合并与代表点</h2>
+<p>被剔除的点在库中按原始序号排列。展示时如果逐点罗列会非常零碎，因此按“异常时段”合并：相邻两个异常点若原始序号连续，或两者设备时间间隔在 0 到 300 秒之间（含边界），归入同一段；时间缺失无法解析时，退化为原始序号差不超过 60 视为同段。每段记录起止序号、起止时间、点数、最大偏离距离与主原因，主原因取段内出现次数最多的异常类型，次数相同时按编码字典序取小者。</p>
+<p>每段还会选出三个代表点用于地图标注：段首点、偏离最大的点、段末点（下标相同时去重）。代表点连同时间、速度、里程、原因与偏离距离一起下发，前端在轨迹上高亮该段原始路径时，路径从段首个被拒点的锚点开始，到异常段结束后的下一个保留点为止，确保红色高亮段能把正常轨迹与异常段平滑接起来。</p>
+
+<h2 id="sub-5-2">（二）清洗页前后对比</h2>
+<p>清洗页左侧为已清洗文件列表（按剔除点数量从多到少排序），右侧为当前文件的清洗摘要与异常段列表。对比接口同时返回原始路径与清洗后路径，默认抽稀到 12000 个点、坐标转为高德 GCJ-02（可切换 WGS-84）并保留 6 位小数以压缩体积；单个异常段路径上限 500 个点，但会强制保留段内全部被剔除点与首尾点。</p>
+<p>地图上原始轨迹线与清洗后轨迹线使用更细的线宽区分，未参与清洗的原始点以小蓝点显示（按视野过滤并等间隔抽稀到最多 420 个，地图缩放或平移结束后防抖重绘），点击右侧异常段时地图立即跳转到该段（使用无动画的缩放定位并关闭信息窗自动平移），避免连续点击时动画重叠导致定位漂移。</p>
+
+<h1 id="section-6">六、实测效果</h1>
+
+<h2 id="sub-6-1">（一）总体清洗结果</h2>
+<p>下表为当前本地库（Windows 环境，SQLite 文件 <code>data/haul.db</code>，统计日期 2026-12-17）按 v3 完成全量清洗后的统计，所有 52 份文件的 <code>clean_version</code> 均为 3。</p>
+
+<table class="data">
+  <caption>表 5 当前数据清洗总体结果</caption>
+  <thead>
+    <tr><th style="width:34%">指标</th><th style="width:24%">数值</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>轨迹文件数</td><td>52 份</td><td>均已按 v3 清洗</td></tr>
+    <tr><td>原始轨迹点数</td><td>963,218</td><td>解析后写入 track_points 的有效点</td></tr>
+    <tr><td>保留轨迹点数</td><td>958,934</td><td>写入 track_points_clean</td></tr>
+    <tr><td>剔除异常点数</td><td>4,284</td><td>占原始点 0.44%</td></tr>
+    <tr><td>其中 jump</td><td>4,073</td><td>位移-时间不一致</td></tr>
+    <tr><td>其中 drift</td><td>211</td><td>往返漂移</td></tr>
+    <tr><td>其中 odo-back</td><td>0</td><td>当前数据未命中</td></tr>
+    <tr><td>其中 time-empty</td><td>0</td><td>当前数据设备时间均非空且可解析</td></tr>
+  </tbody>
+</table>
+<p class="tbl-note">数据来源：本地 SQLite 统计；52 份文件按 v3 重清洗耗时约 31.6 秒（启动日志记录，单机顺序执行）。</p>
+
+<h2 id="sub-6-2">（二）切换设备时间前后的对比</h2>
+<p>此前排查发现，大量“位移跳变”点其实位于原始路线上，根因是服务器时间乱序与重复使时间差为负或过小，正常移动被算术上判成超速。将同一批 52 份文件、同一套三类异常规则下的判定从服务器时间切换到设备时间后，剔除量下降约 85%，且里程倒流类异常全部消失，说明它们大多也是时间错乱造成的伴生现象。</p>
+
+<table class="data">
+  <caption>表 6 时间基准切换前后的剔除数量对比（同批 52 份文件）</caption>
+  <thead>
+    <tr><th style="width:26%">异常类型</th><th style="width:22%">服务器时间（切换前）</th><th style="width:22%">设备时间（切换后）</th><th>变化</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>jump</td><td>26,403</td><td>4,073</td><td>减少 22,330</td></tr>
+    <tr><td>drift</td><td>395</td><td>211</td><td>减少 184</td></tr>
+    <tr><td>odo-back</td><td>1,612</td><td>0</td><td>减少 1,612</td></tr>
+    <tr><td><b>合计</b></td><td><b>28,410</b></td><td><b>4,284</b></td><td><b>减少 84.9%</b></td></tr>
+  </tbody>
+</table>
+<p class="tbl-note">口径说明：该对比在引入 time-empty 规则（v3）之前完成，当时数据中不存在设备时间为空的点，因此 v3 的剔除计数与切换设备时间后的结果一致。表中数据为项目本地库的实测统计，不是压测或基准测试结果。</p>
+
+<h1 id="section-7">七、边界、限制与调参建议</h1>
+
+<h2 id="sub-7-1">（一）已知限制</h2>
+<ul>
+  <li>只剔除、不修复：被剔除点不会补点或拉直，轨迹在这些位置会出现断点，回放时按保留点顺序直接连线；</li>
+  <li>时间缺失的点一律剔除：即使坐标和里程正常，设备时间为空也不参与判定，因为无法确认其发生时序；若业务需要挽救这类点，需要另行定义基于里程或位置的时序推断；</li>
+  <li>阈值依赖样本特征：现有参数基于 52 份文件的采样频率、车型与道路场景标定，换数据源、采样间隔大幅变化时，位移容差与回跳窗口需要重新校验；</li>
+  <li>重锚存在误保留可能：如果一段异常恰好连续自洽、持续不少于 30 秒且移动超过 500 米，会被当作真实行驶保留下来；这是为了避免误删真实驶离而接受的取舍；</li>
+  <li>性能规模有限：清洗为单文件内存计算、启动回填顺序执行，未做并行化与增量清洗；当前 52 份文件、96 万点约 32 秒完成，数据量扩大一个数量级前建议评估耗时与内存。</li>
+</ul>
+
+<h2 id="sub-7-2">（二）调参原则</h2>
+<p>调整阈值前，建议先在清洗页筛选目标类型的异常段，核对代表点与原始路径，确认是规则误判还是数据问题。调参时遵循三点：一次只改一类规则相关的参数；改完必须自增清洗版本并保留旧库备份，便于对比前后剔除量；新增规则应同步在 <code>internal/track/clean_test.go</code> 增加边界用例，覆盖首点缺失、连续异常、重锚触发与不触发等场景。</p>
+<p>如果目标是降低误删，优先放宽基础容差或调低回跳窗口；如果目标是提高召回，先检查是否被重锚吸收，再考虑收紧候选链条件。任何参数调整都不应绕过版本化机制直接改库。</p>
+
+<h1 id="section-8">八、代码结构与维护</h1>
+
+<h2 id="sub-8-1">（一）核心文件与职责</h2>
+<table class="data">
+  <caption>表 7 清洗相关代码文件</caption>
+  <thead>
+    <tr><th style="width:34%">文件</th><th>职责</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>internal/track/clean.go</td><td>清洗算法本体、阈值常量、清洗版本号 CleanVersion</td></tr>
+    <tr><td>internal/track/parse.go</td><td>Excel 解析、表头映射、时间解析、按设备时间稳定排序与文件摘要</td></tr>
+    <tr><td>internal/track/clean_test.go</td><td>清洗规则单元测试（含时间为空、漂移、跳变、倒流与重锚场景）</td></tr>
+    <tr><td>internal/handlers/cleanstore.go</td><td>清洗输入构造（只取设备时间）、清洗结果落库、启动回填 BackfillTrackCleaning</td></tr>
+    <tr><td>internal/handlers/trackstore.go</td><td>导入保存 SaveTrackFile（内存清洗 + 事务写入）、原始点按设备时间排序</td></tr>
+    <tr><td>internal/handlers/cleaning.go</td><td>异常段合并、代表点、原因统计与清扫页对比接口</td></tr>
+    <tr><td>static/js/cleaning.js</td><td>清洗页地图绘制、原始点蓝点、异常段点击定位与详情展示</td></tr>
+  </tbody>
+</table>
+
+<h2 id="sub-8-2">（二）修改与验证步骤</h2>
+<p>修改清洗算法时按以下顺序执行，避免出现“代码已换、库里还是旧结果”的中间状态：</p>
+<ol>
+  <li>在 <code>clean.go</code> 调整规则或阈值，并自增 <code>CleanVersion</code>；</li>
+  <li>在 <code>clean_test.go</code> 补充或更新测试用例，运行 <code>go test ./internal/track/ -run TestClean -v</code>；</li>
+  <li>执行 <code>go build ./...</code> 与 <code>go vet ./internal/...</code>，重新编译 <code>haul.exe</code>；</li>
+  <li>备份数据库后重启服务，观察启动日志中的「clean backfill」进度，等待全部文件版本升级完成；</li>
+  <li>打开 <code>/cleaning</code> 页面核对各类异常计数与典型异常段，并抽查一份文件的原始点与清洗后轨迹。</li>
+</ol>
+
+<pre class="code" data-lang="bash"><code># 运行清洗规则单元测试
+go test ./internal/track/ -run TestClean -v
+
+# 编译并启动服务（启动时自动回填旧版本清洗结果）
+go build -o haul.exe .
+./haul.exe -addr :8080</code></pre>
+
+<p>以上命令均在项目根目录执行，数据库默认位于 <code>data/haul.db</code>。回填是幂等的：同一版本不会重复清洗，版本升级后才会触发，且每份文件的替换都在事务内完成。</p>
+
+</section>
+</body>
+</html>

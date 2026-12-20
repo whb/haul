@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="docx-page-size" content="A4">
+<title>轨迹回放黑屏与底图消失修复说明</title>
+<style>
+  @page { margin: 2cm 2cm 1.8cm 2cm; }
+  body { margin: 0; }
+  h1 { font-family: SimHei, "黑体", sans-serif; font-size: 20pt; color: #1b2330; text-align: center; margin: 0 0 4pt 0; font-weight: bold; }
+  .meta { font-family: SimSun, "宋体", serif; font-size: 10.5pt; color: #6b7280; text-align: center; margin: 0 0 12pt 0; }
+  h2 { font-family: SimHei, "黑体", sans-serif; font-size: 13.5pt; color: #0f4c81; margin: 14pt 0 6pt 0; font-weight: bold; border-left: 4pt solid #0f4c81; padding-left: 7pt; }
+  p { font-family: SimSun, "宋体", serif; font-size: 12pt; color: #1f2937; line-height: 1.72; margin: 0 0 5pt 0; text-align: justify; }
+  p.bullet { margin: 0 0 3pt 0; padding-left: 4pt; }
+  .lead { font-family: SimSun, "宋体", serif; font-size: 12pt; color: #1f2937; line-height: 1.72; }
+  .num { font-family: SimHei, "黑体", sans-serif; font-weight: bold; color: #0f4c81; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 6pt 0; }
+  td, th { font-family: SimSun, "宋体", serif; font-size: 11pt; color: #1f2937; border: 0.75pt solid #c9d2de; padding: 5pt 7pt; line-height: 1.55; vertical-align: top; }
+  th { background: #eef3f9; font-family: SimHei, "黑体", sans-serif; font-weight: bold; text-align: left; }
+  td.k { width: 24%; background: #f7f9fc; font-family: SimHei, "黑体", sans-serif; font-weight: bold; color: #374151; }
+  .note { font-family: SimSun, "宋体", serif; font-size: 11.5pt; color: #1f2937; line-height: 1.7; margin: 0 0 4pt 0; background: #f7f9fc; border: 0.75pt solid #dbe3ee; padding: 7pt 9pt; }
+  .code { font-family: Consolas, "Courier New", monospace; font-size: 10.5pt; color: #0b3a66; }
+</style>
+</head>
+<body>
+
+<h1>轨迹回放黑屏与底图消失问题修复说明</h1>
+<p class="meta">涉及页面：车辆轨迹回放（京AVA653 等）　|　涉及文件：static/js/track.js　|　日期：2026-12-16</p>
+
+<h2>一、问题现象</h2>
+<p class="bullet">1. 回放京AVA653 2026-01-04 至 2026-01-06 区间时，地图黑屏、底图消失。</p>
+<p class="bullet">2. 刷新页面后底图样式丢失，不再显示原有的“远山黛”底图。</p>
+<p class="bullet">3. 只有退出浏览器重新进入，底图样式才恢复。</p>
+
+<h2>二、根本原因</h2>
+<p class="bullet">1. <b>触发源：</b>2026-01-06 当天车辆几乎全天静止，速度基本为 0。时间-速度图中当天曲线的绝大多数顶点落在同一条水平线上（y 坐标均为 94.0），大量水平共线顶点拼成了当天的 SVG 填充面积路径（<span class="code">.tp-area-current</span>）。</p>
+<p class="bullet">2. <b>故障点：</b>这类退化多边形在 Chromium + Intel ANGLE 的 GPU 光栅化时触发显卡驱动异常，导致整个页面的 WebGL 上下文同时丢失（主地图画布与高德探测画布全部 lost），底图无法绘制，表现为黑屏或底图空白。</p>
+<p class="bullet">3. <b>为何重启浏览器才恢复：</b>上下文丢失后刷新页面时，浏览器 GPU 上下文创建/初始化失败，地图画布尺寸变为 0×0，底图样式一直无法渲染；只有退出浏览器、GPU 进程重建后才恢复正常。因此“刷新样式丢失、重启恢复”与前面的黑屏是同一根因。</p>
+
+<h2>三、修复方案</h2>
+<p class="bullet">仅修改 <span class="code">static/js/track.js</span> 中的 <span class="code">dayPathAx()</span>：生成当天速度折线/面积路径前，先去除坐标完全相同的重复顶点，再用叉积剔除共线中间顶点，只保留真正的转折点；折线与面积路径共用同一结果。</p>
+<p class="bullet">修复后曲线形状与原来一致，但 01-06 这类整日静止曲线不再生成几十个冗余共线顶点和退化多边形，从根本上消除 GPU 崩溃的触发条件。</p>
+
+<table>
+  <tr><th style="width:22%;">对比项</th><th style="width:39%;">修复前</th><th style="width:39%;">修复后</th></tr>
+  <tr><td class="k">路径顶点</td><td>保留采样点，含大量重复、共线顶点</td><td>去重 + 剔除共线中间点，仅留转折点</td></tr>
+  <tr><td class="k">渲染结果</td><td>曲线与面积正常</td><td>形状不变</td></tr>
+  <tr><td class="k">回放 01-04~01-06</td><td>WebGL 上下文丢失，黑屏</td><td>上下文丢失 0 次，底图正常</td></tr>
+  <tr><td class="k">刷新页面</td><td>底图样式丢失，需重启浏览器</td><td>约 1.1 秒恢复，样式正常</td></tr>
+</table>
+
+<h2>四、验证结果</h2>
+<p class="bullet">1. 无头 Edge 实测（京AVA653，文件 id=17）：回放 01-04 跨过 01-06 到 01-07，<span class="code">webglcontextlost</span> 事件 0 次，全程及结束后底图正常显示。</p>
+<p class="bullet">2. 刷新页面：约 1.1 秒内地图画布恢复 1280×693，底图样式与瓦片请求均返回 200，恢复“远山黛”样式。</p>
+<p class="bullet">3. <span class="code">node --check static/js/track.js</span> 通过，临时调试文件与测试进程已清理。</p>
+
+<div class="note"><b>使用提示：</b>刷新轨迹页面即可生效（静态资源带 ?v=mtime 版本号，无需重启服务）。如果浏览器当前仍停留在之前底图已丢失的状态，请先按 Ctrl+F5 强制刷新一次；若仍有残留异常，重启一次浏览器后不会再复现。</div>
+
+</body>
+</html>
