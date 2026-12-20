@@ -1,0 +1,1 @@
+{"flavor": "docs", "title": "HAUL 车辆轨迹管理系统数据库设计说明", "stack": "Go 1.x / SQLite 3 (modernc.org/sqlite) / WAL"}

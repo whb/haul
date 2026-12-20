@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>HAUL 车辆轨迹管理系统数据库设计说明</title>
+<meta name="docx-page-size" content="A4">
+<style>
+:root {
+  --fs-cover-title: 30pt;
+  --fs-cover-sub: 14pt;
+  --fs-cover-kicker: 11pt;
+  --fs-h1: 19pt;
+  --fs-h2: 14.5pt;
+  --fs-h3: 12.5pt;
+  --fs-body: 12pt;
+  --fs-table: 10.5pt;
+  --fs-small: 10pt;
+  --fs-code: 9.5pt;
+  --ff-body: "Microsoft YaHei", "微软雅黑", "SimSun", sans-serif;
+  --ff-heading: "Microsoft YaHei", "微软雅黑", "SimHei", sans-serif;
+  --ff-mono: "Cascadia Mono", "Consolas", "Courier New", monospace;
+  --lh-body: 1.72;
+  --lh-heading: 1.35;
+  --fw-bold: 700;
+  --fw-normal: 400;
+  --color-primary: #0F766E;
+  --color-primary-dark: #0B4741;
+  --color-text: #1F2933;
+  --color-muted: #5F6B73;
+  --color-border: #D5DDDC;
+  --color-bg: #F6F8F8;
+  --color-card: #EEF5F4;
+  --color-table-head: #E6F0EF;
+  --color-code-bg: #F4F7F7;
+  --color-cover-band: #E4EEEC;
+  --color-callout-bg: #EEF5F4;
+  --color-h2: #0E5A53;
+  --flow-fill: #EAF2F1;
+  --flow-border: #2C6E67;
+  --spacing-paragraph: 0.55em;
+  --spacing-block: 1em;
+  --spacing-section: 1.4em;
+  --margin-page: 2.3cm;
+  --page-content-width: 16.2cm;
+}
+
+@page {
+  size: A4;
+  margin: 2.3cm 2.3cm 2.1cm 2.3cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: var(--ff-body);
+    font-size: var(--fs-small);
+    color: var(--color-muted);
+  }
+}
+@page cover {
+  size: A4;
+  margin: 2.3cm 2.3cm 2.1cm 2.3cm;
+  @bottom-center { content: none; }
+}
+section[role="cover"] { page: cover; }
+
+html, body { padding: 0; }
+body {
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+  color: var(--color-text);
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+/* 封面 */
+.cover-bg {
+  margin: 0;
+  padding: 0;
+  text-align: center;
+  text-indent: 0;
+}
+.cover-kicker {
+  margin: 1.4cm 0 0.6cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-kicker);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.12em;
+  color: var(--color-primary);
+}
+.cover-title {
+  margin: 0 0 0.5cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-title);
+  font-weight: var(--fw-bold);
+  line-height: 1.28;
+  color: var(--color-text);
+}
+.cover-sub {
+  margin: 0 0 1.2cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-cover-sub);
+  font-weight: var(--fw-normal);
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+.cover-band {
+  margin: 0 0 1.1cm 0;
+  padding: 10px 14px;
+  text-align: left;
+  text-indent: 0;
+  background: var(--color-cover-band);
+  border-left: 4px solid var(--color-primary);
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  line-height: 1.7;
+  color: var(--color-primary-dark);
+}
+.cover-meta {
+  margin: 0.25cm 0 0 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  line-height: 1.9;
+  color: var(--color-muted);
+}
+.cover-foot {
+  margin: 1.4cm 0 0 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.08em;
+  color: var(--color-primary-dark);
+}
+
+/* 目录 */
+.toc-title {
+  margin: 0.2cm 0 0.5cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary-dark);
+}
+.toc-list, .toc-list ol, .toc-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.toc-list li {
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  line-height: 1.8;
+  color: var(--color-text);
+}
+.toc-list > li {
+  font-weight: var(--fw-bold);
+  margin-top: 0.15em;
+}
+.toc-list ol {
+  margin-left: 1.4em;
+}
+.toc-list ol li {
+  font-weight: var(--fw-normal);
+  color: var(--color-muted);
+}
+.toc-list a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* 正文标题 */
+section[role="body"] h1 {
+  margin: 1.15cm 0 0.45cm 0;
+  padding-bottom: 0.14cm;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h1);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  color: var(--color-primary-dark);
+  border-bottom: 1.5pt solid var(--color-border);
+}
+section[role="body"] h2 {
+  margin: 0.72cm 0 0.28cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  color: var(--color-h2);
+}
+section[role="body"] h3 {
+  margin: 0.5cm 0 0.2cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  color: var(--color-primary);
+}
+section[role="body"] p {
+  margin: 0 0 var(--spacing-paragraph) 0;
+  text-align: justify;
+  text-indent: 2em;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+}
+section[role="body"] ul, section[role="body"] ol {
+  margin: 0.15em 0 0.65em 0;
+  padding: 0;
+}
+section[role="body"] li {
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+  margin: 0 0 0.12em 0;
+}
+section[role="body"] code {
+  font-family: var(--ff-mono);
+  font-size: var(--fs-code);
+  background: var(--color-code-bg);
+  color: var(--color-text);
+}
+.callout {
+  margin: 0.25cm 0 0.5cm 0;
+  padding: 8px 10px;
+  text-align: left;
+  text-indent: 0;
+  background: var(--color-callout-bg);
+  border-left: 3px solid var(--color-primary);
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: 1.68;
+  color: var(--color-text);
+}
+.lead-card {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.3cm 0 0.55cm 0;
+}
+.lead-card td {
+  padding: 12px 14px;
+  background: var(--color-card);
+  border: 0.75pt solid var(--color-border);
+  border-left: 3pt solid var(--color-primary);
+}
+.lead-card p {
+  margin: 0 0 0.25em 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: 1.68;
+  color: var(--color-text);
+}
+.lead-card .lead-title {
+  font-family: var(--ff-heading);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary-dark);
+  margin-bottom: 0.3em;
+}
+.lead-card ul {
+  margin: 0;
+  padding: 0;
+}
+.lead-card li {
+  margin: 0 0 0.2em 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: 1.68;
+  color: var(--color-text);
+}
+
+/* 表格 */
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.25cm 0 0.5cm 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  line-height: 1.55;
+  color: var(--color-text);
+}
+table.data caption {
+  caption-side: top;
+  text-align: left;
+  padding: 0 0 0.3em 0;
+  font-family: var(--ff-heading);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-bold);
+  color: var(--color-muted);
+}
+table.data th {
+  padding: 5px 8px;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  font-weight: var(--fw-bold);
+  color: var(--color-text);
+  background: var(--color-table-head);
+  border: 0.75pt solid var(--color-border);
+  vertical-align: top;
+}
+table.data td {
+  padding: 5px 8px;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-table);
+  font-weight: var(--fw-normal);
+  line-height: 1.55;
+  color: var(--color-text);
+  border: 0.75pt solid var(--color-border);
+  vertical-align: top;
+}
+table.data td b, table.data th b { font-weight: var(--fw-bold); }
+.tbl-note {
+  margin: -0.35cm 0 0.5cm 0;
+  text-align: left;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  color: var(--color-muted);
+}
+
+/* 代码 */
+pre.code {
+  margin: 0.2cm 0 0.5cm 0;
+  padding: 9px 11px;
+  background: var(--color-code-bg);
+  border: 0.75pt solid var(--color-border);
+  border-left: 2pt solid var(--color-primary);
+  font-family: var(--ff-mono);
+  font-size: var(--fs-code);
+  line-height: 1.55;
+  color: var(--color-text);
+  white-space: pre-wrap;
+}
+pre.code code {
+  font-family: var(--ff-mono);
+  font-size: var(--fs-code);
+  color: var(--color-text);
+}
+
+/* 图 */
+.fig-wrap {
+  margin: 0.25cm 0 0.35cm 0;
+  text-align: center;
+  text-indent: 0;
+}
+.fig-cap {
+  margin: 0 0 0.5cm 0;
+  text-align: center;
+  text-indent: 0;
+  font-family: var(--ff-body);
+  font-size: var(--fs-small);
+  color: var(--color-muted);
+}
+</style>
+</head>
+<body>
+
+<section role="cover">
+  <p class="cover-bg" data-cover-light="1"><img src="D:/code/haul/output/245236a5-b387-4741-ac15-514af7d035bb/stage2/figures/cover.png" alt="封面背景" width="620"></p>
+  <p class="cover-kicker">技术文档 · 数据库设计</p>
+  <p class="cover-title">HAUL 车辆轨迹管理系统<br>数据库设计说明</p>
+  <p class="cover-sub">SQLite 单文件库的表结构、关系约束、读写链路与运维要点</p>
+  <p class="cover-band">适用读者：维护车队运营页与轨迹导入、清洗、回放功能的后端 / 前端工程师。读完可掌握 11 张表的字段语义、表间关系、索引命中情况，以及备份、重清洗和数据扩容的处理方式。</p>
+  <p class="cover-meta">数据库引擎：SQLite 3（WAL 模式）<br>驱动：modernc.org/sqlite（纯 Go，无 CGO）<br>数据规模：11 张表 / 1,926,915 行 / 588,255,232 字节<br>核心代码：internal/db/db.go、internal/handlers/trackstore.go、cleanstore.go<br>文档日期：2026-12-20</p>
+  <p class="cover-foot">HAUL 车队管理系统</p>
+</section>
+
+<section role="cover">
+<nav class="doc-toc" aria-label="文档目录">
+  <p class="toc-title">目录</p>
+  <ol class="toc-list">
+    <li><a href="#section-1">一、概述</a>
+      <ol>
+        <li><a href="#sub-1-1">（一）数据库定位与运行方式</a></li>
+        <li><a href="#sub-1-2">（二）两套数据域</a></li>
+        <li><a href="#sub-1-3">（三）数据规模快照</a></li>
+        <li><a href="#sub-1-4">（四）总体关系图</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-2">二、存储引擎与初始化</a>
+      <ol>
+        <li><a href="#sub-2-1">（一）连接与 PRAGMA 配置</a></li>
+        <li><a href="#sub-2-2">（二）建表与增量补列</a></li>
+        <li><a href="#sub-2-3">（三）演示数据初始化</a></li>
+        <li><a href="#sub-2-4">（四）启动时的清洗回填</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-3">三、车队运营域表结构</a>
+      <ol>
+        <li><a href="#sub-3-1">（一）drivers 司机表</a></li>
+        <li><a href="#sub-3-2">（二）vehicles 车辆表</a></li>
+        <li><a href="#sub-3-3">（三）routes 路线表</a></li>
+        <li><a href="#sub-3-4">（四）stops 站点表</a></li>
+        <li><a href="#sub-3-5">（五）alerts、events、messages 流水表</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-4">四、轨迹域表结构</a>
+      <ol>
+        <li><a href="#sub-4-1">（一）track_files 轨迹文件表</a></li>
+        <li><a href="#sub-4-2">（二）track_points 原始轨迹点表</a></li>
+        <li><a href="#sub-4-3">（三）track_points_clean 清洗后轨迹点表</a></li>
+        <li><a href="#sub-4-4">（四）track_removed_points 异常点表</a></li>
+        <li><a href="#sub-4-5">（五）字段设计要点</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-5">五、关系、约束与索引</a>
+      <ol>
+        <li><a href="#sub-5-1">（一）外键与级联策略</a></li>
+        <li><a href="#sub-5-2">（二）索引清单与命中分析</a></li>
+        <li><a href="#sub-5-3">（三）冗余字段与关系基数</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-6">六、数据读写链路</a>
+      <ol>
+        <li><a href="#sub-6-1">（一）写入链路总览</a></li>
+        <li><a href="#sub-6-2">（二）导入事务与去重</a></li>
+        <li><a href="#sub-6-3">（三）清洗结果落库与读取优先级</a></li>
+        <li><a href="#sub-6-4">（四）排序规则与聚合查询</a></li>
+        <li><a href="#sub-6-5">（五）里程与零公里口径</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-7">七、运维、备份与恢复</a>
+      <ol>
+        <li><a href="#sub-7-1">（一）备份与恢复</a></li>
+        <li><a href="#sub-7-2">（二）重新清洗与重建</a></li>
+        <li><a href="#sub-7-3">（三）维护查询与容量</a></li>
+      </ol>
+    </li>
+    <li><a href="#section-8">八、已知限制与演进建议</a>
+      <ol>
+        <li><a href="#sub-8-1">（一）已知限制</a></li>
+        <li><a href="#sub-8-2">（二）演进建议</a></li>
+      </ol>
+    </li>
+  </ol>
+</nav>
+</section>
+
+<section role="body" data-page-restart="1">
+
+<table class="lead-card">
+  <tbody>
+  <tr>
+    <td>
+      <p class="lead-title">TL;DR · 核心要点</p>
+      <ul>
+        <li>全部数据在单个 SQLite 文件 <code>data/haul.db</code> 中，分两套数据域：车队运营域 7 张表（演示调度数据，<code>seed.go</code> 初始化）与轨迹域 4 张表（北斗定位原始点与清洗结果）。</li>
+        <li>轨迹域以 <code>track_files</code> 为聚合根，1:N 关联 <code>track_points</code>、<code>track_points_clean</code>、<code>track_removed_points</code>；三张子表均声明 <code>ON DELETE CASCADE</code>，应用层删除与重导入时也会显式按 <code>file_id</code> 清理。</li>
+        <li>原始点与清洗点物理分表：清洗不修改原始记录，剔除点连同原因、锚点、偏离距离单独落库，可追溯、可重算；算法版本 <code>clean_version</code> 落后时，服务启动自动全量重清洗。</li>
+        <li>时间基准统一为设备时间 <code>device_time</code>，<code>server_time</code> 只作原始留档，不参与清洗、排序与按天统计（源数据存在乱序、重复、回跳）。</li>
+        <li>当前体量：52 份轨迹文件、963,218 个原始点、958,942 个清洗点、4,276 个剔除点，库文件约 561 MiB；清洗点 + 剔除点恰好等于原始点，账目自洽。</li>
+      </ul>
+    </td>
+  </tr>
+  </tbody>
+</table>
+
+<h1 id="section-1">一、概述</h1>
+
+<h2 id="sub-1-1">（一）数据库定位与运行方式</h2>
+<p>HAUL 是 Go 编写的车队管理系统，后端直接内嵌 SQLite 作为唯一持久化存储，不依赖独立数据库服务。默认库路径为 <code>data/haul.db</code>，可通过启动参数 <code>-data</code> 指定；服务监听地址由 <code>-addr</code> 指定，默认 <code>:8080</code>。数据库驱动使用纯 Go 实现的 <code>modernc.org/sqlite</code>，不引入 CGO，便于在 Windows / Linux 上直接交叉编译和单文件分发。</p>
+<p>服务启动顺序固定为四步：打开数据库并执行幂等建表与补列（<code>db.Open</code> → <code>migrate</code>）；若 <code>vehicles</code> 为空则写入演示数据（<code>SeedIfEmpty</code>）；对清洗版本落后的轨迹文件执行全量重清洗（<code>BackfillTrackCleaning</code>）；最后初始化模板并开始监听。库文件是一个完整的 SQLite 数据库，备份、迁移、排障都可以围绕这一个文件完成。</p>
+
+<h2 id="sub-1-2">（二）两套数据域</h2>
+<p>库中 11 张业务表按用途分为两套数据域，彼此没有外键关联：运营域服务于车队调度、站点配送、告警消息等演示页面；轨迹域服务于轨迹导入、清洗对比与地图回放。另有 SQLite 自动维护的内部表 <code>sqlite_sequence</code>，用于记录自增主键序列，不属于业务表。</p>
+
+<table class="data">
+  <caption>表 1 数据域与表清单（行数为 2026-12-20 快照）</caption>
+  <thead>
+  <tr><th>数据域</th><th>表名</th><th>用途</th><th>当前行数</th></tr>
+  </thead>
+  <tbody>
+  <tr><td rowspan="7">车队运营域</td><td><code>drivers</code></td><td>司机档案与在岗状态</td><td>48</td></tr>
+  <tr><td><code>vehicles</code></td><td>车辆档案、当前位置与运行状态</td><td>48</td></tr>
+  <tr><td><code>routes</code></td><td>配送路线与进度</td><td>48</td></tr>
+  <tr><td><code>stops</code></td><td>路线下辖配送站点与签收状态</td><td>266</td></tr>
+  <tr><td><code>alerts</code></td><td>车辆告警记录与处理状态</td><td>5</td></tr>
+  <tr><td><code>events</code></td><td>调度操作与车辆事件流水</td><td>9</td></tr>
+  <tr><td><code>messages</code></td><td>调度员与司机对话消息</td><td>3</td></tr>
+  <tr><td rowspan="4">轨迹域</td><td><code>track_files</code></td><td>轨迹文件主表与文件级清洗统计</td><td>52</td></tr>
+  <tr><td><code>track_points</code></td><td>导入的原始北斗轨迹点</td><td>963,218</td></tr>
+  <tr><td><code>track_points_clean</code></td><td>清洗后保留的轨迹点</td><td>958,942</td></tr>
+  <tr><td><code>track_removed_points</code></td><td>被剔除的异常点及判定依据</td><td>4,276</td></tr>
+  </tbody>
+</table>
+
+<h2 id="sub-1-3">（三）数据规模快照</h2>
+<p>下表汇总当前库的关键指标，数值均由 <code>sqlite3</code> 直接查询或 <code>sqlite3 data/haul.db ".schema"</code> / 文件系统统计得到，可作为容量规划和后续对账的基线。</p>
+
+<table class="data">
+  <caption>表 2 数据规模快照</caption>
+  <thead>
+  <tr><th>指标</th><th>数值</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td>库文件大小</td><td>588,255,232 字节（约 561 MiB）</td><td><code>data/haul.db</code>，WAL 模式下另有同名 <code>-wal</code> / <code>-shm</code> 伴随文件</td></tr>
+  <tr><td>业务表数量</td><td>11 张</td><td>运营域 7 张 + 轨迹域 4 张，另含内部表 <code>sqlite_sequence</code></td></tr>
+  <tr><td>业务表总行数</td><td>1,926,915 行</td><td>其中轨迹三张点表合计 1,926,436 行，占 99.98%</td></tr>
+  <tr><td>轨迹文件数</td><td>52 份</td><td>覆盖 52 个车牌；设备编码去重后仅 1 个，客户（车型）4 类</td></tr>
+  <tr><td>原始轨迹点</td><td>963,218 个</td><td>单文件最多 114,268 点，平均每文件 18,523 点</td></tr>
+  <tr><td>清洗后轨迹点</td><td>958,942 个</td><td>清洗算法版本全部为 <code>clean_version = 4</code></td></tr>
+  <tr><td>剔除异常点</td><td>4,276 个</td><td><code>jump</code> 4,133 个、<code>drift</code> 143 个；<code>odo-back</code>、<code>time-empty</code> 当前为 0</td></tr>
+  <tr><td>时间跨度</td><td>2026-01-01 00:00:00 ~ 2026-01-07 23:59:58</td><td>按设备时间 <code>device_time</code> 统计</td></tr>
+  <tr><td>GPS 累计里程</td><td>36,419.5 km</td><td><code>SUM(track_files.distance_km)</code>，v4 规则重算；最大单文件 3,009.3 km</td></tr>
+  <tr><td>0 公里轨迹文件</td><td>23 份</td><td><code>distance_km &lt; 0.05</code>，界面默认隐藏，可用开关显示</td></tr>
+  <tr><td>有里程表增量的文件</td><td>29 份</td><td>首末 <code>odometer</code> 差值大于 0，展示里程优先取该差值</td></tr>
+  <tr><td>运营域枚举分布</td><td>车辆：moving 34 / delayed 5 / idle 5 / returning 4<br>路线：active 39 / completed 4 / planned 5<br>站点：delivered 117 / pending 149<br>司机：on_duty 41 / off_duty 7</td><td>种子数据按固定随机种子生成，重启不会变化</td></tr>
+  </tbody>
+</table>
+<p class="tbl-note">勾稽关系：全部文件的 <code>point_count</code> 之和 963,218 = 清洗点 958,942 + 剔除点 4,276，无文件出现点数不平；剔除原因中 <code>jump</code> 占 96.7%，说明位移跳变是当前数据最主要的异常形态。</p>
+
+<h2 id="sub-1-4">（四）总体关系图</h2>
+<p>两套数据域内部各成一条主链，域间没有外键。轨迹域围绕 <code>track_files</code> 一对多展开，运营域围绕 <code>vehicles</code> 把司机、路线、站点与告警、事件、消息串起来。下面两张图给出实体间的基数方向，字段级说明见第三、四章。</p>
+<p class="fig-wrap"><img src="D:/code/haul/output/245236a5-b387-4741-ac15-514af7d035bb/stage2/figures/fig-1.png" alt="轨迹域实体关系示意" width="520"></p>
+<p class="fig-cap">图 1 轨迹域四张表：track_files 1:N 关联原始点、清洗点与异常点，删除文件即级联清理子表</p>
+<p class="fig-wrap"><img src="D:/code/haul/output/245236a5-b387-4741-ac15-514af7d035bb/stage2/figures/fig-2.png" alt="运营域实体关系示意" width="520"></p>
+<p class="fig-cap">图 2 车队运营域：vehicles 上接司机、下挂路线与站点，并承载告警、事件、消息三类流水</p>
+
+<h1 id="section-2">二、存储引擎与初始化</h1>
+
+<h2 id="sub-2-1">（一）连接与 PRAGMA 配置</h2>
+<p>数据库通过 DSN 跟随连接参数一次性设置三项 PRAGMA，不依赖连接后再执行 SQL，避免连接池中新建连接漏配。三项配置分别对应并发读写模式、外键约束开关与写锁等待时长：</p>
+
+<pre class="code" data-lang="go"><code>database, err := sql.Open("sqlite",
+    path+"?_pragma=journal_mode(WAL)&amp;_pragma=foreign_keys(ON)&amp;_pragma=busy_timeout(5000)")
+// WAL 模式下读写可并发；最多 8 个连接；busy_timeout 处理写锁竞争
+database.SetMaxOpenConns(8)</code></pre>
+
+<p>WAL（Write-Ahead Logging）让读请求不被写事务阻塞，后台导入轨迹时页面仍可正常查询；代价是库文件旁会多出 <code>haul.db-wal</code> 与 <code>haul.db-shm</code> 两个伴随文件，备份时不能只拷主文件。<code>foreign_keys(ON)</code> 确保声明的外键级联真正生效（SQLite 默认关闭外键检查），<code>busy_timeout(5000)</code> 表示遇到写锁最多等待 5 秒再报错。连接数上限 8 足以支撑当前单进程 Web 服务，但 SQLite 写操作本身是串行的，高并发导入仍会被序列化。</p>
+
+<h2 id="sub-2-2">（二）建表与增量补列</h2>
+<p><code>migrate</code> 在每次启动时执行一段包含全部 <code>CREATE TABLE IF NOT EXISTS</code> 与 <code>CREATE INDEX IF NOT EXISTS</code> 的初始化脚本，随后调用 <code>addColumnIfMissing</code> 对历史旧库补齐后加字段。补列函数先查 <code>PRAGMA table_info(table)</code>，列不存在时才执行 <code>ALTER TABLE ... ADD COLUMN</code>，因此重复启动是幂等的：</p>
+
+<pre class="code" data-lang="go"><code>// 兼容已存在的旧库：补充清洗统计字段
+cols := []struct{ name, def string }{
+    {"clean_point_count", "INTEGER DEFAULT 0"},
+    {"removed_count", "INTEGER DEFAULT 0"},
+    {"cleaned_at", "TEXT"},
+    {"clean_version", "INTEGER DEFAULT 0"},
+}
+for _, c := range cols {
+    addColumnIfMissing(database, "track_files", c.name, c.def)
+}
+addColumnIfMissing(database, "track_removed_points", "device_time", "TEXT")</code></pre>
+
+<p>这套机制只能表达“新增表、新增索引、新增可空列”，不能表达删列、改类型、修改约束或数据回填，也没有 schema 版本记录表；<code>track_removed_points.device_time</code> 就是通过补列追加在表尾，因此它在物理列顺序上排在 <code>deviation_m</code> 之后，而不是与 <code>server_time</code> 相邻。后续若要改列或改约束，只能新建表迁移数据或重建库。</p>
+
+<h2 id="sub-2-3">（三）演示数据初始化</h2>
+<p><code>SeedIfEmpty</code> 先检查 <code>vehicles</code> 行数，只有为 0 时才写入演示数据，因此已有真实数据的库不会被覆盖。种子数据由固定随机种子生成，包含 48 名司机、48 辆车、48 条路线与 266 个站点，并配套少量告警、事件与消息，用于支撑车队、线路、站点、告警等页面的演示。站点经纬度与伪坐标在种子阶段一并写入，当前 266 条站点记录均具备非零 <code>lat</code> / <code>lng</code>。车辆与路线的状态按固定数组轮转分布，这部分数据与轨迹域无关，不参与任何轨迹计算。</p>
+
+<h2 id="sub-2-4">（四）启动时的清洗回填</h2>
+<p>轨迹清洗结果带有算法版本号，当前 <code>CleanVersion = 4</code>。服务启动时 <code>BackfillTrackCleaning</code> 查询 <code>COALESCE(clean_version,0) &lt; 4</code> 的文件，逐个在事务内重算：先删除旧的清洗点与异常点，再按原始点重新清洗落库，同时刷新文件级的 <code>start_time</code>、<code>end_time</code> 与 <code>distance_km</code>。这样算法一升级，历史文件会自动对齐到最新口径，不需要手工脚本；文件与工作目录状态见 <code>internal/handlers/cleanstore.go</code>。</p>
+
+<h1 id="section-3">三、车队运营域表结构</h1>
+<p>运营域 7 张表均为 <code>INTEGER PRIMARY KEY AUTOINCREMENT</code> 主键，字段以业务展示为主：时间字段多为 <code>HH:MM</code> 或日期文本，车辆与站点同时保留伪坐标与经纬度。该域由应用代码直接读写，所有 SQL 使用参数绑定，没有拼接用户输入。</p>
+
+<h2 id="sub-3-1">（一）drivers 司机表</h2>
+<table class="data">
+  <caption>表 3 drivers 司机表字段</caption>
+  <thead>
+  <tr><th>字段</th><th>类型</th><th>约束 / 默认</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>id</code></td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td>司机主键</td></tr>
+  <tr><td><code>name</code></td><td>TEXT</td><td>NOT NULL</td><td>姓名</td></tr>
+  <tr><td><code>phone</code></td><td>TEXT</td><td>可空</td><td>联系电话</td></tr>
+  <tr><td><code>email</code></td><td>TEXT</td><td>可空</td><td>邮箱</td></tr>
+  <tr><td><code>avatar</code></td><td>TEXT</td><td>可空</td><td>头像文字，取姓名首字</td></tr>
+  <tr><td><code>avatar_bg</code></td><td>TEXT</td><td>可空</td><td>头像底色（十六进制颜色值）</td></tr>
+  <tr><td><code>license</code></td><td>TEXT</td><td>可空</td><td>驾驶证 / 从业资格证编号</td></tr>
+  <tr><td><code>status</code></td><td>TEXT</td><td>DEFAULT 'on_duty'</td><td><code>on_duty</code> 在岗 / <code>off_duty</code> 离岗 / <code>suspended</code> 停职</td></tr>
+  <tr><td><code>joined_at</code></td><td>TEXT</td><td>可空</td><td>入职日期，文本存储（如“2019年1月1日”）</td></tr>
+  <tr><td><code>vehicle_id</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>当前绑定车辆 id；种子初始化时由车辆创建后回填，与 <code>vehicles.driver_id</code> 互为反向引用</td></tr>
+  </tbody>
+</table>
+<p><code>drivers.vehicle_id</code> 没有声明外键，且 <code>SaveDriver</code> 只更新姓名、电话与状态，不会同步维护该字段；页面展示司机所属车辆时通过 <code>LEFT JOIN vehicles v ON v.id=d.vehicle_id</code> 读取 <code>v.code</code>。</p>
+
+<h2 id="sub-3-2">（二）vehicles 车辆表</h2>
+<table class="data">
+  <caption>表 4 vehicles 车辆表字段</caption>
+  <thead>
+  <tr><th>字段</th><th>类型</th><th>约束 / 默认</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>id</code></td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td>车辆主键</td></tr>
+  <tr><td><code>code</code></td><td>TEXT</td><td>NOT NULL UNIQUE</td><td>车辆编号，如 <code>VAN-214</code> / <code>TRK-031</code></td></tr>
+  <tr><td><code>model</code></td><td>TEXT</td><td>可空</td><td>车型名称</td></tr>
+  <tr><td><code>plate</code></td><td>TEXT</td><td>可空</td><td>车牌号（演示格式如“京A·10000”，与轨迹域车牌格式不同）</td></tr>
+  <tr><td><code>driver_id</code></td><td>INTEGER</td><td>FK → drivers(id)</td><td>当前司机</td></tr>
+  <tr><td><code>status</code></td><td>TEXT</td><td>DEFAULT 'idle'</td><td><code>moving</code> / <code>delayed</code> / <code>idle</code> / <code>returning</code></td></tr>
+  <tr><td><code>load_pct</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>载重百分比 0–100</td></tr>
+  <tr><td><code>speed_kmh</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>当前速度 km/h</td></tr>
+  <tr><td><code>fuel_pct</code></td><td>INTEGER</td><td>DEFAULT 100</td><td>油量百分比</td></tr>
+  <tr><td><code>x</code></td><td>REAL</td><td>DEFAULT 500</td><td>地图伪坐标 X（内部画布坐标系，非经纬度）</td></tr>
+  <tr><td><code>y</code></td><td>REAL</td><td>DEFAULT 350</td><td>地图伪坐标 Y</td></tr>
+  <tr><td><code>route_id</code></td><td>INTEGER</td><td>可空</td><td>当前路线 id，与 <code>routes.vehicle_id</code> 互为反向引用，未声明外键</td></tr>
+  <tr><td><code>eta</code></td><td>TEXT</td><td>可空</td><td>预计到达时间，<code>HH:MM</code> 文本</td></tr>
+  <tr><td><code>last_seen</code></td><td>TEXT</td><td>可空</td><td>最近上报时间，<code>HH:MM</code> 文本</td></tr>
+  <tr><td><code>odometer</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>累计里程（整数公里，演示字段）</td></tr>
+  <tr><td><code>delay_min</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>延误分钟数</td></tr>
+  </tbody>
+</table>
+<p>表上有 <code>idx_vehicles_status(status)</code> 索引。页面的车辆列表、地图打点与实时接口 <code>/api/live</code> 都从 <code>AllVehicles</code> 读取：它以 <code>vehicles</code> 为主表 <code>LEFT JOIN drivers</code> 与 <code>routes</code>，并用两个相关子查询统计路线的站点总数与已送达数。</p>
+
+<h2 id="sub-3-3">（三）routes 路线表</h2>
+<table class="data">
+  <caption>表 5 routes 路线表字段</caption>
+  <thead>
+  <tr><th>字段</th><th>类型</th><th>约束 / 默认</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>id</code></td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td>路线主键</td></tr>
+  <tr><td><code>code</code></td><td>TEXT</td><td>NOT NULL UNIQUE</td><td>路线编号</td></tr>
+  <tr><td><code>name</code></td><td>TEXT</td><td>可空</td><td>路线名称</td></tr>
+  <tr><td><code>vehicle_id</code></td><td>INTEGER</td><td>FK → vehicles(id)</td><td>执行该路线的车辆</td></tr>
+  <tr><td><code>status</code></td><td>TEXT</td><td>DEFAULT 'planned'</td><td><code>planned</code> 计划 / <code>active</code> 执行中 / <code>completed</code> 已完成</td></tr>
+  <tr><td><code>progress</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>完成进度百分比 0–100</td></tr>
+  <tr><td><code>eta</code></td><td>TEXT</td><td>可空</td><td>预计到达时间</td></tr>
+  <tr><td><code>started_at</code></td><td>TEXT</td><td>可空</td><td>开始时间</td></tr>
+  <tr><td><code>distance_km</code></td><td>REAL</td><td>DEFAULT 0</td><td>线路里程（公里）</td></tr>
+  <tr><td><code>reversed</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>是否反向执行；重新规划时按 <code>1-reversed</code> 翻转</td></tr>
+  </tbody>
+</table>
+
+<h2 id="sub-3-4">（四）stops 站点表</h2>
+<table class="data">
+  <caption>表 6 stops 站点表字段</caption>
+  <thead>
+  <tr><th>字段</th><th>类型</th><th>约束 / 默认</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>id</code></td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td>站点主键</td></tr>
+  <tr><td><code>route_id</code></td><td>INTEGER</td><td>FK → routes(id)</td><td>所属路线</td></tr>
+  <tr><td><code>seq</code></td><td>INTEGER</td><td>可空</td><td>站点顺序号，路线详情按此排序</td></tr>
+  <tr><td><code>name</code></td><td>TEXT</td><td>可空</td><td>站点名称</td></tr>
+  <tr><td><code>address</code></td><td>TEXT</td><td>可空</td><td>站点地址</td></tr>
+  <tr><td><code>status</code></td><td>TEXT</td><td>DEFAULT 'pending'</td><td><code>pending</code> / <code>delivered</code> / <code>failed</code> / <code>skipped</code></td></tr>
+  <tr><td><code>eta</code></td><td>TEXT</td><td>可空</td><td>预计送达时间</td></tr>
+  <tr><td><code>delivered_at</code></td><td>TEXT</td><td>可空</td><td>送达时间；仅状态为 <code>delivered</code> 时写入</td></tr>
+  <tr><td><code>parcels</code></td><td>INTEGER</td><td>DEFAULT 1</td><td>包裹数量</td></tr>
+  <tr><td><code>note</code></td><td>TEXT</td><td>可空</td><td>备注</td></tr>
+  <tr><td><code>x</code></td><td>REAL</td><td>可空</td><td>地图伪坐标 X</td></tr>
+  <tr><td><code>y</code></td><td>REAL</td><td>可空</td><td>地图伪坐标 Y</td></tr>
+  <tr><td><code>lat</code></td><td>REAL</td><td>可空</td><td>纬度（GCJ-02）</td></tr>
+  <tr><td><code>lng</code></td><td>REAL</td><td>可空</td><td>经度（GCJ-02）</td></tr>
+  <tr><td><code>phone</code></td><td>TEXT</td><td>可空</td><td>站点联系电话</td></tr>
+  </tbody>
+</table>
+<p>站点同时保存经纬度与伪坐标：<code>MapDataAPI</code> 优先使用 <code>lat</code> / <code>lng</code>，两者为空或为 0 时才调用 <code>geo.Pair(x, y)</code> 回退到画布坐标。索引 <code>idx_stops_route ON stops(route_id, seq)</code> 对应 <code>StopsByRoute</code> 的 <code>WHERE route_id=? ORDER BY seq</code>。</p>
+
+<h2 id="sub-3-5">（五）alerts、events、messages 流水表</h2>
+<p>这三张表结构简单、同以 <code>vehicle_id</code> 关联车辆，用于告警中心与车辆详情侧栏的实时消息流。它们的 <code>vehicle_id</code> 均为裸整数，没有声明外键；<code>created_at</code> 存 <code>HH:MM</code> 文本而非完整时间戳。</p>
+
+<table class="data">
+  <caption>表 7 alerts / events / messages 字段对照</caption>
+  <thead>
+  <tr><th>表</th><th>字段</th><th>类型 / 默认</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td rowspan="7"><code>alerts</code></td><td><code>id</code></td><td>INTEGER PK</td><td>告警主键</td></tr>
+  <tr><td><code>vehicle_id</code></td><td>INTEGER</td><td>关联车辆 id</td></tr>
+  <tr><td><code>severity</code></td><td>TEXT DEFAULT 'info'</td><td><code>critical</code> / <code>warning</code> / <code>info</code></td></tr>
+  <tr><td><code>title</code></td><td>TEXT</td><td>告警标题</td></tr>
+  <tr><td><code>message</code></td><td>TEXT</td><td>告警正文</td></tr>
+  <tr><td><code>created_at</code></td><td>TEXT</td><td>发生时间</td></tr>
+  <tr><td><code>resolved</code></td><td>INTEGER DEFAULT 0</td><td>0 未处理 / 1 已处理；处理动作执行 <code>UPDATE alerts SET resolved=1</code></td></tr>
+  <tr><td rowspan="5"><code>events</code></td><td><code>id</code></td><td>INTEGER PK</td><td>事件主键</td></tr>
+  <tr><td><code>vehicle_id</code></td><td>INTEGER</td><td>关联车辆 id</td></tr>
+  <tr><td><code>type</code></td><td>TEXT</td><td>事件类型，如 <code>message</code> / <code>reroute</code> / <code>delivered</code> / <code>departed</code> / <code>enroute</code> / <code>delayed</code> / <code>fuel</code></td></tr>
+  <tr><td><code>message</code></td><td>TEXT</td><td>事件描述</td></tr>
+  <tr><td><code>created_at</code></td><td>TEXT</td><td>发生时间</td></tr>
+  <tr><td rowspan="5"><code>messages</code></td><td><code>id</code></td><td>INTEGER PK</td><td>消息主键</td></tr>
+  <tr><td><code>vehicle_id</code></td><td>INTEGER</td><td>关联车辆 id</td></tr>
+  <tr><td><code>text</code></td><td>TEXT</td><td>消息正文</td></tr>
+  <tr><td><code>sender</code></td><td>TEXT</td><td><code>dispatcher</code> 调度员 / <code>driver</code> 司机</td></tr>
+  <tr><td><code>created_at</code></td><td>TEXT</td><td>发送时间</td></tr>
+  </tbody>
+</table>
+
+<h1 id="section-4">四、轨迹域表结构</h1>
+<p>轨迹域保存北斗定位平台导出的历史轨迹与清洗结果。导入源为 Excel（<code>.xlsx</code> 与旧版 OLE2 <code>.xls</code>，按文件魔数自动识别），解析器按“序号、车牌号码、所属客户、服务器时间、设备时间、设备编码、速度(km/h)、方向、总里程(km)、位置、经度、纬度、状态、报警”等表头别名取值。坐标以源文件中的 WGS84 经纬度原样落库，回放与清洗页展示时再转换为 GCJ-02。四张表的职责边界清晰：文件主表记录元数据与汇总统计，原始点表只追加不改写，清洗点表与异常点表保存最新一次清洗的输出。</p>
+
+<h2 id="sub-4-1">（一）track_files 轨迹文件表</h2>
+<table class="data">
+  <caption>表 8 track_files 轨迹文件表字段</caption>
+  <thead>
+  <tr><th>字段</th><th>类型</th><th>约束 / 默认</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>id</code></td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td>文件主键；三张点表通过 <code>file_id</code> 引用</td></tr>
+  <tr><td><code>plate</code></td><td>TEXT</td><td>NOT NULL</td><td>车牌号，解析自文件中的有效记录</td></tr>
+  <tr><td><code>customer</code></td><td>TEXT</td><td>可空</td><td>所属客户 / 车型分组，如“配送重型半挂牵引车”；空值在界面归入“未分类”</td></tr>
+  <tr><td><code>device_code</code></td><td>TEXT</td><td>可空</td><td>北斗终端设备编码；当前 52 个文件为同一编码</td></tr>
+  <tr><td><code>source_name</code></td><td>TEXT</td><td>可空</td><td>来源文件名；与 <code>plate</code> 组成应用层去重键</td></tr>
+  <tr><td><code>imported_at</code></td><td>TEXT</td><td>可空</td><td>导入时间，格式 <code>yyyy-MM-dd HH:mm:ss</code></td></tr>
+  <tr><td><code>point_count</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>原始轨迹点总数</td></tr>
+  <tr><td><code>start_time</code></td><td>TEXT</td><td>可空</td><td>最早设备时间；清洗回填时按非空 <code>device_time</code> 的 MIN 重算</td></tr>
+  <tr><td><code>end_time</code></td><td>TEXT</td><td>可空</td><td>最晚设备时间，同上按 MAX 重算</td></tr>
+  <tr><td><code>distance_km</code></td><td>REAL</td><td>DEFAULT 0</td><td>GPS 累计里程（km）；导入时计算，v4 回填时按“缺口切段 + 跳过静止抖动”的规则重算</td></tr>
+  <tr><td><code>max_speed</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>最高车速 km/h，取原始点最大值</td></tr>
+  <tr><td><code>clean_point_count</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>清洗后保留点数</td></tr>
+  <tr><td><code>removed_count</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>剔除异常点数</td></tr>
+  <tr><td><code>cleaned_at</code></td><td>TEXT</td><td>可空</td><td>最近一次清洗完成时间</td></tr>
+  <tr><td><code>clean_version</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>清洗算法版本；小于当前 <code>CleanVersion</code>（4）的文件在启动时自动重清洗</td></tr>
+  </tbody>
+</table>
+<p>页面按车型分组时对 <code>customer</code> 分组、组内按 <code>plate</code> 排序；<code>distance_km</code> 与 <code>clean_point_count</code> 在回填事务里由清洗结果同步更新，因此与两张点表的实际行数保持一致。</p>
+
+<h2 id="sub-4-2">（二）track_points 原始轨迹点表</h2>
+<table class="data">
+  <caption>表 9 track_points 原始轨迹点表字段</caption>
+  <thead>
+  <tr><th>字段</th><th>类型</th><th>约束 / 默认</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>id</code></td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td>原始点主键，清洗点与异常点的 <code>raw_id</code> 指向它</td></tr>
+  <tr><td><code>file_id</code></td><td>INTEGER</td><td>NOT NULL，FK → track_files(id) ON DELETE CASCADE</td><td>所属轨迹文件</td></tr>
+  <tr><td><code>seq</code></td><td>INTEGER</td><td>可空</td><td>源文件中的序号（“序号”列），导出时原样带回</td></tr>
+  <tr><td><code>plate</code></td><td>TEXT</td><td>NOT NULL</td><td>车牌号冗余字段，便于按车牌跨文件查询</td></tr>
+  <tr><td><code>server_time</code></td><td>TEXT</td><td>可空</td><td>服务器接收时间，原样留档；存在乱序、重复、回跳，不参与清洗与排序</td></tr>
+  <tr><td><code>device_time</code></td><td>TEXT</td><td>可空</td><td>设备定位时间，清洗、排序、按天统计与展示的唯一时间基准；可为空串</td></tr>
+  <tr><td><code>speed</code></td><td>INTEGER</td><td>DEFAULT 0</td><td>速度 km/h，取整存储</td></tr>
+  <tr><td><code>direction</code></td><td>TEXT</td><td>可空</td><td>行驶方向，源文件原文</td></tr>
+  <tr><td><code>odometer</code></td><td>REAL</td><td>DEFAULT 0</td><td>里程表总里程读数（km），按 0.1 km 量化；部分文件全程不变</td></tr>
+  <tr><td><code>lng</code></td><td>REAL</td><td>NOT NULL</td><td>经度（WGS84，展示时转 GCJ-02）</td></tr>
+  <tr><td><code>lat</code></td><td>REAL</td><td>NOT NULL</td><td>纬度（WGS84）</td></tr>
+  <tr><td><code>address</code></td><td>TEXT</td><td>可空</td><td>解析地址文本，用于起终点摘要与休息区识别</td></tr>
+  <tr><td><code>status</code></td><td>TEXT</td><td>可空</td><td>车辆状态原文</td></tr>
+  <tr><td><code>alarm</code></td><td>TEXT</td><td>可空</td><td>报警文本原文</td></tr>
+  </tbody>
+</table>
+<p>原始点表只追加不修改：导入、重清洗、删除文件都不会改写已有原始记录（删除文件时随 <code>file_id</code> 一并清理）。表上两条索引分别为 <code>idx_track_points_file(file_id, server_time)</code> 与 <code>idx_track_points_plate(plate, server_time)</code>，索引第二列是 <code>server_time</code>，而实际读取与清洗按 <code>device_time</code> 排序，这一点在第五章展开。</p>
+
+<h2 id="sub-4-3">（三）track_points_clean 清洗后轨迹点表</h2>
+<table class="data">
+  <caption>表 10 track_points_clean 清洗后轨迹点表字段</caption>
+  <thead>
+  <tr><th>字段</th><th>类型</th><th>约束 / 默认</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>id</code></td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td>清洗点主键</td></tr>
+  <tr><td><code>file_id</code></td><td>INTEGER</td><td>NOT NULL，FK → track_files(id) ON DELETE CASCADE</td><td>所属轨迹文件</td></tr>
+  <tr><td><code>raw_id</code></td><td>INTEGER</td><td>可空</td><td>对应原始点 <code>track_points.id</code></td></tr>
+  <tr><td><code>raw_seq</code></td><td>INTEGER</td><td>可空</td><td>该点在清洗输入序列（原始点按设备时间排序后）中的下标，读取顺序依赖此列</td></tr>
+  <tr><td><code>seq</code></td><td>INTEGER</td><td>可空</td><td>源文件序号，保持与原始点一致</td></tr>
+  <tr><td><code>plate</code> / <code>server_time</code> / <code>device_time</code></td><td>TEXT</td><td>可空</td><td>与原始点同义，整行拷贝保留，不回表连接</td></tr>
+  <tr><td><code>speed</code> / <code>odometer</code></td><td>INTEGER / REAL</td><td>DEFAULT 0</td><td>速度、里程表读数，原样保留</td></tr>
+  <tr><td><code>lng</code> / <code>lat</code></td><td>REAL</td><td>NOT NULL</td><td>经纬度（WGS84），原样保留</td></tr>
+  <tr><td><code>direction</code> / <code>address</code> / <code>status</code> / <code>alarm</code></td><td>TEXT</td><td>可空</td><td>方向、地址、车辆状态、报警，原样保留</td></tr>
+  </tbody>
+</table>
+<p>清洗点表结构上是原始点表加 <code>raw_id</code>、<code>raw_seq</code> 两个回溯列，其余字段完全同构。这样回放与轨迹数据接口只需读一张表，不需要关联原始表；同时每条清洗点都能沿 <code>raw_id</code> 找回原始记录。读取统一按 <code>ORDER BY raw_seq, id</code>，对应索引 <code>idx_track_points_clean_file(file_id, raw_seq)</code>。</p>
+
+<h2 id="sub-4-4">（四）track_removed_points 异常点表</h2>
+<table class="data">
+  <caption>表 11 track_removed_points 异常点表字段</caption>
+  <thead>
+  <tr><th>字段</th><th>类型</th><th>约束 / 默认</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>id</code></td><td>INTEGER</td><td>PK AUTOINCREMENT</td><td>异常点主键</td></tr>
+  <tr><td><code>file_id</code></td><td>INTEGER</td><td>NOT NULL，FK → track_files(id) ON DELETE CASCADE</td><td>所属轨迹文件</td></tr>
+  <tr><td><code>raw_id</code></td><td>INTEGER</td><td>可空</td><td>对应原始点 id</td></tr>
+  <tr><td><code>raw_seq</code></td><td>INTEGER</td><td>可空</td><td>在清洗输入序列中的下标，与相邻点对比定位异常段</td></tr>
+  <tr><td><code>plate</code> / <code>server_time</code> / <code>device_time</code></td><td>TEXT</td><td>可空</td><td>车牌、服务器时间、设备时间；<code>device_time</code> 为后加列，位于表尾</td></tr>
+  <tr><td><code>speed</code> / <code>direction</code> / <code>odometer</code></td><td>INTEGER / TEXT / REAL</td><td>DEFAULT 0</td><td>被剔除点的速度、方向、里程表读数</td></tr>
+  <tr><td><code>lng</code> / <code>lat</code></td><td>REAL</td><td>NOT NULL</td><td>异常点坐标（WGS84）</td></tr>
+  <tr><td><code>address</code></td><td>TEXT</td><td>可空</td><td>异常点地址</td></tr>
+  <tr><td><code>reason</code></td><td>TEXT</td><td>可空</td><td>剔除原因枚举，见下表</td></tr>
+  <tr><td><code>anchor_raw_seq</code></td><td>INTEGER</td><td>可空</td><td>判定时采用的锚点（最后一个可信点）在清洗输入序列中的下标</td></tr>
+  <tr><td><code>anchor_lng</code> / <code>anchor_lat</code></td><td>REAL</td><td>可空</td><td>锚点坐标；锚点下标越界时回退取被剔除点自身坐标</td></tr>
+  <tr><td><code>deviation_m</code></td><td>REAL</td><td>DEFAULT 0</td><td>被剔除点距锚点的球面距离（米），清洗页“偏离”列直接展示</td></tr>
+  </tbody>
+</table>
+
+<table class="data">
+  <caption>表 12 异常原因枚举（reason）与当前数据分布</caption>
+  <thead>
+  <tr><th>reason</th><th>界面标签</th><th>判定条件</th><th>当前数量</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>drift</code></td><td>漂移</td><td>距可信点 &gt; 350 m，里程表几乎不变且低速，且后续 12 个点内坐标回到可信点 150 m 内</td><td>143</td></tr>
+  <tr><td><code>jump</code></td><td>位移跳变</td><td>位移 &gt; 200 m + 160 km/h × Δt（物理上不可能）</td><td>4,133</td></tr>
+  <tr><td><code>odo-back</code></td><td>里程表回退</td><td>里程表相对锚点回退 &gt; 0.25 km 且位移 &gt; 200 m</td><td>0</td></tr>
+  <tr><td><code>time-empty</code></td><td>时间为空</td><td>设备时间 <code>device_time</code> 为空或格式非法，无法参与时间差判定</td><td>0</td></tr>
+  </tbody>
+</table>
+<p class="tbl-note">当前 4,276 条异常记录全部为 <code>jump</code> 与 <code>drift</code>；<code>odo-back</code> 与 <code>time-empty</code> 没有命中，说明这批源数据的里程表整体递增、设备时间基本完整。</p>
+
+<h2 id="sub-4-5">（五）字段设计要点</h2>
+<ul>
+  <li><strong>双时间列并存</strong>：<code>server_time</code> 是接收时间，存在乱序、重复、回跳，只做原始留档；<code>device_time</code> 是设备定位时间，清洗、排序、按天统计都只认它，缺失时为空串而非 NULL，查询时需用 <code>COALESCE(device_time,'')</code> 归一。</li>
+  <li><strong>坐标原样存储</strong>：<code>lng</code> / <code>lat</code> 以 WGS84 落库，不回写 GCJ-02；转换只发生在展示层（清洗页明细、地图回放），保证原始数据可复算。</li>
+  <li><strong>速度与里程表的精度</strong>：<code>speed</code> 为整数 km/h，源数据小数部分在解析时取整；<code>odometer</code> 以 0.1 km 为最小刻度，且存在全程不变的文件，判断里程表是否可用要看首末差值是否大于 0，而不是读数是否非零。</li>
+  <li><strong>异常点保留判定上下文</strong>：<code>reason</code>、<code>anchor_raw_seq</code>、<code>anchor_lng/lat</code>、<code>deviation_m</code> 四个字段让清洗页能直接画出“异常点相对锚点偏离多少米”，不需要回放时重新推演。</li>
+</ul>
+
+<h1 id="section-5">五、关系、约束与索引</h1>
+
+<h2 id="sub-5-1">（一）外键与级联策略</h2>
+<p>库内共声明 6 个外键，集中在“车辆—路线—站点”主链与“轨迹文件—三张点表”两条关系上，其余引用列（<code>drivers.vehicle_id</code>、<code>vehicles.route_id</code>、<code>alerts/events/messages.vehicle_id</code>）为裸整数，没有约束。由于连接串开启了 <code>foreign_keys(ON)</code>，声明的外键检查与级联删除都会在 SQLite 内核生效。</p>
+
+<table class="data">
+  <caption>表 13 外键声明一览</caption>
+  <thead>
+  <tr><th>子表.字段</th><th>引用</th><th>删除行为</th><th>说明</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>vehicles.driver_id</code></td><td><code>drivers(id)</code></td><td>默认（RESTRICT）</td><td>删除仍在岗司机前需先解除车辆绑定</td></tr>
+  <tr><td><code>routes.vehicle_id</code></td><td><code>vehicles(id)</code></td><td>默认（RESTRICT）</td><td>车辆被路线引用时不能直接删除</td></tr>
+  <tr><td><code>stops.route_id</code></td><td><code>routes(id)</code></td><td>默认（RESTRICT）</td><td>删除路线前需先清理站点</td></tr>
+  <tr><td><code>track_points.file_id</code></td><td><code>track_files(id)</code></td><td>ON DELETE CASCADE</td><td>删除文件时自动清理原始点</td></tr>
+  <tr><td><code>track_points_clean.file_id</code></td><td><code>track_files(id)</code></td><td>ON DELETE CASCADE</td><td>删除文件时自动清理清洗点</td></tr>
+  <tr><td><code>track_removed_points.file_id</code></td><td><code>track_files(id)</code></td><td>ON DELETE CASCADE</td><td>删除文件时自动清理异常点</td></tr>
+  </tbody>
+</table>
+<p>轨迹域在应用层仍会显式删除全部子表：<code>DeleteTrackFile</code> 与 <code>SaveTrackFile</code> 的去重分支都先按 <code>file_id</code> 依次删除三张子表，再删 <code>track_files</code>，全部放在同一事务内。级联是第二道保险，显式删除则保证三张子表在任何旧库关闭外键检查时也不会残留脏数据。</p>
+
+<h2 id="sub-5-2">（二）索引清单与命中分析</h2>
+<p>除主键自增索引与 <code>UNIQUE</code> 约束自动生成的隐式索引（<code>vehicles.code</code>、<code>routes.code</code>）外，库内显式索引 8 条：</p>
+
+<table class="data">
+  <caption>表 14 显式索引清单与查询命中情况</caption>
+  <thead>
+  <tr><th>索引名</th><th>表（列）</th><th>服务的查询</th><th>备注</th></tr>
+  </thead>
+  <tbody>
+  <tr><td><code>idx_vehicles_status</code></td><td>vehicles(status)</td><td>车辆状态统计与筛选</td><td>仅 4 种取值，区分度低，优化器可能直接全表扫描</td></tr>
+  <tr><td><code>idx_stops_route</code></td><td>stops(route_id, seq)</td><td><code>StopsByRoute</code>：按路线取站点并排序</td><td>等值前缀 + 排序列，命中良好</td></tr>
+  <tr><td><code>idx_alerts_resolved</code></td><td>alerts(resolved)</td><td>告警列表 <code>ORDER BY resolved ASC, id DESC</code></td><td>过滤条件只有 0/1，收益有限</td></tr>
+  <tr><td><code>idx_track_files_plate</code></td><td>track_files(plate)</td><td>按车牌聚合统计（<code>TrackPlateGroups</code>）</td><td>分组查询可用索引有序读</td></tr>
+  <tr><td><code>idx_track_points_file</code></td><td>track_points(file_id, server_time)</td><td>按文件读取原始点</td><td>前缀 <code>file_id</code> 命中；第二列是 <code>server_time</code>，实际按 <code>device_time</code> 排序需额外排序</td></tr>
+  <tr><td><code>idx_track_points_plate</code></td><td>track_points(plate, server_time)</td><td>按车牌跨文件查询 / 导出</td><td>同上，排序键与索引第二列不一致</td></tr>
+  <tr><td><code>idx_track_points_clean_file</code></td><td>track_points_clean(file_id, raw_seq)</td><td>回放、导出、清洗统计读取清洗点</td><td>与 <code>ORDER BY raw_seq, id</code> 完全吻合，命中最好</td></tr>
+  <tr><td><code>idx_track_removed_file</code></td><td>track_removed_points(file_id, raw_seq)</td><td>清洗页读取异常点并分组</td><td>同上，命中良好</td></tr>
+  </tbody>
+</table>
+<p>整体来看，轨迹域的读写都带 <code>file_id</code> 等值条件，前缀索引足以把扫描范围收敛到单个文件；真正缺少的是以 <code>device_time</code> 为第二列的组合索引，它会在第六、八章继续讨论。原始点表上按 <code>plate</code> 的索引在当前模式下几乎没有被用到——接口都先按 <code>file_id</code> 取数。</p>
+
+<h2 id="sub-5-3">（三）冗余字段与关系基数</h2>
+<p>三张点表都重复保存了 <code>plate</code>，清洗点与异常点更是整行拷贝了原始点的全部业务字段，换来的是读取路径不需要回表连接、导出时可以单表出数；代价是点表体积放大，且车牌一旦需要修正就要同时改三张表。<code>customer</code> 只在文件级保存，按客户分组统计时以 <code>track_files</code> 为准。关系基数上，<code>track_files</code> 与三张点表均为 1:N（见图 1）；运营域中 <code>drivers</code> 到 <code>vehicles</code> 按外键方向为 1:N，但业务上是一车一司机、每名司机当前只绑定一辆车，并靠 <code>drivers.vehicle_id</code> 维护反向指针（见图 2）。</p>
+
+<h1 id="section-6">六、数据读写链路</h1>
+
+<h2 id="sub-6-1">（一）写入链路总览</h2>
+<p>一次轨迹导入从 Excel 文件到落库，依次经过解析、去重、写原始点、内存清洗、写清洗结果与更新统计五个环节，全部在同一个数据库事务里完成：</p>
+
+<div data-flowchart data-width="560" data-height="430">
+  <div data-node="n1" data-shape="flowChartTerminator" data-x="148" data-y="0" data-w="264" data-h="46" style="background:var(--flow-fill); border-color:var(--flow-border)">导入北斗轨迹 Excel 文件</div>
+  <div data-node="n2" data-shape="flowChartProcess" data-x="148" data-y="72" data-w="264" data-h="46" style="background:var(--flow-fill); border-color:var(--flow-border)">解析 xls / xlsx 与表头别名</div>
+  <div data-node="n3" data-shape="flowChartProcess" data-x="148" data-y="144" data-w="264" data-h="46" style="background:var(--flow-fill); border-color:var(--flow-border)">按车牌 + 来源文件去重旧数据</div>
+  <div data-node="n4" data-shape="flowChartProcess" data-x="148" data-y="216" data-w="264" data-h="46" style="background:var(--flow-fill); border-color:var(--flow-border)">写入 track_files 与 track_points</div>
+  <div data-node="n5" data-shape="flowChartProcess" data-x="148" data-y="288" data-w="264" data-h="46" style="background:var(--flow-fill); border-color:var(--flow-border)">内存清洗 v4（时间缺口切段）</div>
+  <div data-node="n6" data-shape="flowChartTerminator" data-x="148" data-y="360" data-w="264" data-h="46" style="background:var(--flow-fill); border-color:var(--flow-border)">写入 clean / removed 并更新统计</div>
+  <div data-edge data-from="n1" data-to="n2"></div>
+  <div data-edge data-from="n2" data-to="n3"></div>
+  <div data-edge data-from="n3" data-to="n4"></div>
+  <div data-edge data-from="n4" data-to="n5"></div>
+  <div data-edge data-from="n5" data-to="n6"></div>
+</div>
+<p class="fig-cap">图 3 轨迹导入与清洗写入链路：任一步失败整个事务回滚，不会留下半份文件</p>
+
+<h2 id="sub-6-2">（二）导入事务与去重</h2>
+<p><code>SaveTrackFile</code> 接收解析后的 <code>track.File</code>，先在内存中完成汇总与清洗，再开启事务顺序执行四步，事务提交失败则整体回滚：</p>
+
+<pre class="code" data-lang="go"><code>tx, err := q().Begin()
+defer func() { _ = tx.Rollback() }()
+
+// 1) 去重：同车牌 + 同来源文件已存在时，先删三张子表再删 track_files
+oldID := tx.QueryRow(`SELECT id FROM track_files WHERE plate=? AND source_name=?`,
+    f.Plate, f.SourceName)
+for _, tbl := range []string{"track_points", "track_points_clean", "track_removed_points"} {
+    tx.Exec(`DELETE FROM `+tbl+` WHERE file_id=?`, oldID)
+}
+tx.Exec(`DELETE FROM track_files WHERE id=?`, oldID)
+
+// 2) 写入 track_files（导入时间、点数、时间范围、GPS 里程、最高速度）
+// 3) 预处理 INSERT track_points，记录每行自增 rawIDs
+// 4) insertCleanedRows：写入 clean / removed 并 UPDATE track_files 清洗统计
+return tx.Commit()</code></pre>
+
+<p>去重键是 <code>plate + source_name</code>，意味着同一车牌重新导入同名文件时会整份替换，而不是追加。需要留意的是该组合没有唯一索引兜底，两个并发导入请求可能同时查不到旧记录而各自插入，形成重复文件；当前业务为单用户手工导入，实际未出现，但这是后续加固点。服务端目录批量导入（<code>TrackImportServerDir</code>）也复用同一条链路，按文件名逐个调用解析与保存。</p>
+
+<h2 id="sub-6-3">（三）清洗结果落库与读取优先级</h2>
+<p><code>insertCleanedRows</code> 依次写入清洗点与异常点，并回写文件级统计：清洗点保留原始下标 <code>raw_seq</code>、原始主键 <code>raw_id</code> 与源序号 <code>seq</code>；异常点写入 <code>reason</code>、锚点下标与坐标、<code>deviation_m</code>；最后执行 <code>UPDATE track_files SET clean_point_count=?, removed_count=?, cleaned_at=?, clean_version=? WHERE id=?</code>。读取侧 <code>TrackPoints(fileID)</code> 优先返回清洗点，只有清洗点为空时才回退读取原始点，因此回放与轨迹接口始终拿到最新清洗结果。</p>
+<p>清洗页的异常段与前后对比来自 <code>TrackRemovedPoints</code> 与 <code>TrackCleanSeqs</code>：后者只取 <code>raw_seq</code> 列表，用保留点的原始下标与异常点的下标对照，就能在原始序列上还原“哪几个点被删了、前后保留的是哪些点”。当前全部文件满足 <code>clean_point_count + removed_count = point_count</code>，说明清洗结果与文件统计没有错位。</p>
+
+<h2 id="sub-6-4">（四）排序规则与聚合查询</h2>
+<p>轨迹域的读取排序有三条固定规则：原始点按 <code>ORDER BY CASE WHEN COALESCE(device_time,'')&lt;&gt;'' THEN 0 ELSE 1 END, device_time, id</code>，把设备时间有效的点排在前、空时间点排最后；清洗点与异常点按 <code>ORDER BY raw_seq, id</code>，与清洗时的输入顺序一致。按天聚合使用 <code>substr(device_time, 1, 10)</code> 分组，并过滤掉空设备时间：</p>
+
+<pre class="code" data-lang="sql"><code>-- 按天统计轨迹点数（fileID &gt; 0 时追加 AND file_id=?）
+SELECT substr(device_time,1,10) AS d, COUNT(*)
+FROM track_points
+WHERE COALESCE(device_time,'') &lt;&gt; ''
+GROUP BY d ORDER BY d;
+
+-- 轨迹模块总览：文件数、总点数、车牌去重数、GPS 里程合计、0 公里文件数
+SELECT COUNT(*), COALESCE(SUM(point_count),0), COUNT(DISTINCT plate),
+       COALESCE(SUM(distance_km),0),
+       COALESCE(SUM(CASE WHEN distance_km &lt; 0.05 THEN 1 ELSE 0 END),0)
+FROM track_files;</code></pre>
+
+<p>列表与详情页的查询多数直接基于 <code>track_files</code> 单表完成：车型分组用 <code>GROUP BY customer ORDER BY COUNT(*) DESC</code>，车牌聚合用 <code>GROUP BY plate</code>，时间范围用 <code>MIN/MAX(start_time/end_time)</code>。这些聚合都在百万行的 <code>track_files</code> 之外进行，扫描规模只有 52 行，响应开销可忽略。</p>
+
+<h2 id="sub-6-5">（五）里程与零公里口径</h2>
+<p>同一个文件存在两种里程：<code>track_files.distance_km</code> 是按 GPS 相邻点累加的里程（v4 规则跳过跨 5 分钟缺口的点对与“双端速度 0 且里程表不变”的静止抖动点对），展示里程则优先取里程表首末读数差 <code>trackOdoDistanceKm</code>：先按 <code>raw_seq</code> 升序 / 降序取清洗点的首末 <code>odometer</code>，无清洗结果时回退原始点，差值为正才采用，否则回退 <code>distance_km</code>。当前 52 个文件中有 29 个里程表有增量，23 个使用 GPS 里程兜底。</p>
+<p>0 公里轨迹的判定依据是 <code>distance_km &lt; 0.05</code>（与界面保留 1 位小数显示为 0.0 一致），过滤函数 <code>FilterZeroDistanceTracks</code> 在应用层完成，而不是写进 SQL 的 WHERE 条件：默认进入轨迹页时隐藏这 23 个文件，打开开关后传入 <code>zero=1</code> 才全部展示。这样列表数、汇总数与开关状态在模板层保持一致，也避免不同页面各写一份过滤条件导致口径漂移。</p>
+
+<h1 id="section-7">七、运维、备份与恢复</h1>
+
+<h2 id="sub-7-1">（一）备份与恢复</h2>
+<p>WAL 模式下最新写入可能还在 <code>haul.db-wal</code> 中未合并回主文件，因此不能只复制 <code>data/haul.db</code>。推荐两种做法：服务在线时用 SQLite 的在线备份命令生成一致性副本；或先停服务并执行检查点，让 WAL 合并回主文件后再复制。</p>
+
+<pre class="code" data-lang="bash"><code># 在线一致性备份（服务运行中也可执行，生成独立副本）
+sqlite3 data/haul.db ".backup 'backup/haul-20261220.db'"
+
+# 或：先合并 WAL，再整文件复制
+sqlite3 data/haul.db "PRAGMA wal_checkpoint(TRUNCATE);"
+cp data/haul.db backup/haul-20261220.db</code></pre>
+
+<p>恢复时先停服务，用备份文件覆盖 <code>data/haul.db</code>，同时删除旧的 <code>haul.db-wal</code> 与 <code>haul.db-shm</code>（避免旧 WAL 与恢复后的主文件不匹配），再启动服务。启动过程会自动执行建表检查与版本回填，恢复到任意历史快照后都能补齐缺失列并重算过期版本的清洗结果。批量删除大量文件后可执行 <code>VACUUM;</code> 回收空间，执行前需保证磁盘有与库文件相当的剩余空间。</p>
+
+<h2 id="sub-7-2">（二）重新清洗与重建</h2>
+<p>清洗结果完全可由原始点重算，常见操作有三种：升级清洗算法时只需自增 <code>internal/track/clean.go</code> 中的 <code>CleanVersion</code> 并重启，启动回填会遍历 <code>clean_version</code> 落后的文件逐个重做；只想强制重清洗某几个文件时，把对应行的 <code>clean_version</code> 改为 0 再重启即可；重新导入某文件时，同名去重会整份替换，无须手工删除旧记录。删除单份轨迹调用 <code>DeleteTrackFile</code>，会在一个事务里清掉三张点表对应行与 <code>track_files</code> 行。</p>
+<p class="callout">注意：不要手工只删 <code>track_points_clean</code> 中的行而不更新 <code>clean_version</code>，否则回填任务不会触发，页面会出现文件统计与点表行数不一致；正确做法是把 <code>clean_version</code> 置 0 后重启，由回填统一重建。</p>
+
+<h2 id="sub-7-3">（三）维护查询与容量</h2>
+<p>日常巡检可以固定跑下面三条查询：版本回填进度、点数勾稽、异常原因分布。当前结果分别是 0 条待回填、无点数不平文件、<code>jump</code> 4,133 / <code>drift</code> 143：</p>
+
+<pre class="code" data-lang="sql"><code>-- 1) 待回填清洗的文件数（应为 0）
+SELECT COUNT(*) FROM track_files WHERE COALESCE(clean_version,0) &lt; 4;
+
+-- 2) 点数勾稽：原始点应等于清洗点 + 异常点（应返回空集）
+SELECT id, plate, point_count, clean_point_count, removed_count
+FROM track_files
+WHERE point_count &lt;&gt; clean_point_count + removed_count;
+
+-- 3) 剔除原因分布
+SELECT reason, COUNT(*) FROM track_removed_points
+GROUP BY reason ORDER BY COUNT(*) DESC;</code></pre>
+
+<p>容量方面，库文件当前约 561 MiB，其中 <code>track_points</code> 与 <code>track_points_clean</code> 两张表合计约 192 万行，是绝对主体。所有轨迹接口都带 <code>file_id</code> 条件并命中前缀索引，单文件最大 11.4 万点，读取与排序的开销随文件规模线性增长；若后续导入量级继续上升，优先补 <code>device_time</code> 组合索引，再考虑按年份拆库或迁移到 PostgreSQL。</p>
+
+<h1 id="section-8">八、已知限制与演进建议</h1>
+
+<h2 id="sub-8-1">（一）已知限制</h2>
+<p>结合表结构与代码实现，当前设计存在以下约束与缺口，按影响面整理如下：</p>
+
+<table class="data">
+  <caption>表 15 已知限制与影响</caption>
+  <thead>
+  <tr><th>类别</th><th>现状</th><th>影响</th></tr>
+  </thead>
+  <tbody>
+  <tr><td>域间关联</td><td>运营域 <code>vehicles.plate</code>（如“京A·10000”）与轨迹域 <code>track_files.plate</code>（如“京AVK737”）格式不一致，且没有映射表</td><td>无法从车辆档案直接跳转到该车的轨迹文件，只能按车牌手工检索</td></tr>
+  <tr><td>外键覆盖</td><td>仅 6 个外键；<code>drivers.vehicle_id</code>、<code>vehicles.route_id</code>、<code>alerts/events/messages.vehicle_id</code> 为裸整数</td><td>删除车辆、路线或司机后可能残留孤儿引用，需要应用层自行清理</td></tr>
+  <tr><td>双向冗余</td><td><code>vehicles.route_id</code> ↔ <code>routes.vehicle_id</code>、<code>drivers.vehicle_id</code> ↔ <code>vehicles.driver_id</code> 互为反向指针但无同步约束</td><td>任一侧更新失败或漏更新时，另一侧数据过期</td></tr>
+  <tr><td>索引与排序</td><td><code>idx_track_points_file(file_id, server_time)</code> 第二列为 <code>server_time</code>，读取实际按 <code>device_time</code> 排序；无 <code>device_time</code> 索引</td><td>每次按文件读取原始点都要额外排序；按设备时间范围过滤只能全文件扫描</td></tr>
+  <tr><td>去重键</td><td><code>plate + source_name</code> 无唯一索引，依赖事务内先查后删</td><td>并发导入同一文件存在竞态，理论上可能产生重复文件</td></tr>
+  <tr><td>迁移能力</td><td>仅 <code>CREATE TABLE IF NOT EXISTS</code> + <code>addColumnIfMissing</code>，无 schema 版本记录</td><td>无法表达删列、改类型、改约束；字段顺序随补列漂移（如 <code>device_time</code> 位于异常点表表尾）</td></tr>
+  <tr><td>演示统计</td><td><code>Stats()</code> 在 SQL 结果上叠加固定演示常量（如已送达 +1167）</td><td>页面总览数字不代表真实业务数据，接入真实业务前需移除</td></tr>
+  <tr><td>字段冗余</td><td>三张点表重复存 <code>plate</code>，清洗点/异常点整行拷贝原始点字段；<code>customer</code> 仅在文件级</td><td>点表体积偏大；修改车牌需同步三张表；按客户过滤点表需回表 <code>track_files</code></td></tr>
+  </tbody>
+</table>
+
+<h2 id="sub-8-2">（二）演进建议</h2>
+<p>按收益与改造成本排序，建议分三步推进：</p>
+<ol>
+  <li>补轨迹时间索引：为 <code>track_points</code> 增加 <code>(file_id, device_time)</code> 组合索引并调整原始点读取 SQL，替换或补充现有 <code>(file_id, server_time)</code> 索引，让排序与时间范围查询都能走索引。</li>
+  <li>加固导入幂等：先清理历史重复，再为 <code>track_files(plate, source_name)</code> 建唯一索引，导入改为 <code>INSERT ... ON CONFLICT</code> 或先删后插的串行化事务，消除并发竞态。</li>
+  <li>引入 schema 版本管理：用 <code>PRAGMA user_version</code> 或独立的 <code>schema_migrations</code> 表记录已执行的迁移，把 <code>addColumnIfMissing</code> 收敛为有序迁移脚本，为后续删列、改约束留出空间。</li>
+  <li>打通车辆与轨迹：统一运营域与轨迹域的车牌格式，新增 <code>vehicle_track_files(vehicle_id, file_id)</code> 关联表，替代按车牌文本匹配。</li>
+  <li>收口运营域约束：为 <code>alerts/events/messages.vehicle_id</code> 补外键，去掉 <code>vehicles.route_id</code> 与 <code>routes.vehicle_id</code> 的双向冗余，统一以一侧为准。</li>
+  <li>评估扩容路径：当轨迹文件数或单文件点数继续增长、或需要多进程并发写入时，迁移到 PostgreSQL；SQLite 保留为单机与嵌入式部署的轻量方案。</li>
+</ol>
+<p>以上建议不改变现有表的核心语义：轨迹域四张表的“原始留档 + 清洗结果分表 + 版本化重算”结构可以原样保留，迁移或加固都在此基础上增量进行。</p>
+
+</section>
+</body>
+</html>
