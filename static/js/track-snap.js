@@ -163,6 +163,20 @@
     return out;
   }
 
+  // 局部降级汇总为一条提示：极小片段（如停车场/服务区内的低速漂移）纠偏本身
+  // 就会偏离真实位置，保留原始连线是预期行为，不应逐段刷屏。
+  function logFallbacks(list, totalPts) {
+    var pts = 0;
+    for (var i = 0; i < list.length; i++) pts += list[i].count;
+    var sample = list.map(function (f) {
+      return (f.from || '?').slice(5, 16) + ' ' + f.reason + '(' + f.count + '点' +
+        (f.maxDist != null ? ',偏离' + f.maxDist + 'm' : '') +
+        (f.sgap != null ? ',首尾' + f.sgap + '/' + f.egap + 'm' : '') + ')';
+    }).join('；');
+    console.info('[haul-snap] ' + list.length + ' 处局部保留原始轨迹（共 ' + pts + '/' + totalPts +
+      ' 采样点，占比 ' + (totalPts ? (pts / totalPts * 100).toFixed(1) : '0') + '%）：' + sample);
+  }
+
   function requestSnap(g, chunk, cb) {
     try {
       g.driving(makeInput(chunk), function (e, result) {
@@ -190,6 +204,7 @@
       if (err) { onDone(err, null); return; }
 
       var path = [], index = [], failed = 0;
+      var fallbacks = [];
       var total = Math.ceil(points.length / CHUNK_SIZE);
       var k = 0;
 
@@ -201,8 +216,9 @@
       }
 
       // 处理一个分块：结果不完整时二分重试，最小粒度仍失败则降级为原始连线
+      // base 为该块在整条轨迹采样点中的起始下标（用于记录降级区段）
       // cb(anyOk)：该分块下是否有任一子段成功纠偏
-      function snapChunk(chunk, cb) {
+      function snapChunk(chunk, base, cb) {
         // 静止片段不请求纠偏（服务对全静止序列会返回错误），直接按原点连线并通过
         if (isStationary(chunk)) {
           appendLeaf(chunk, rawPath(chunk), rawIndex(chunk.length));
@@ -218,14 +234,26 @@
           }
           if (chunk.length > MIN_SPLIT_LEN) {
             var mid = Math.floor(chunk.length / 2);
-            snapChunk(chunk.slice(0, mid), function (okLeft) {
-              snapChunk(chunk.slice(mid), function (okRight) {
+            snapChunk(chunk.slice(0, mid), base, function (okLeft) {
+              snapChunk(chunk.slice(mid), base + mid, function (okRight) {
                 cb(okLeft || okRight);
               });
             });
             return;
           }
-          console.warn('[haul-snap] 局部纠偏不完整，降级为直线', chunk.length, '点', ev.reason, errInfo || '');
+          fallbacks.push({
+            index: base,
+            count: chunk.length,
+            reason: ev.reason,
+            from: chunk[0].t,
+            to: chunk[chunk.length - 1].t,
+            lng: chunk[Math.floor(chunk.length / 2)].lng,
+            lat: chunk[Math.floor(chunk.length / 2)].lat,
+            sgap: ev.sgap != null ? Math.round(ev.sgap) : undefined,
+            egap: ev.egap != null ? Math.round(ev.egap) : undefined,
+            maxDist: ev.maxDist != null ? Math.round(ev.maxDist) : undefined,
+            err: errInfo || undefined
+          });
           appendLeaf(chunk, rawPath(chunk), rawIndex(chunk.length));
           cb(false);
         });
@@ -236,13 +264,14 @@
           if (failed > 0 && failed === total) {
             onDone(new Error('道路吸附服务未返回有效结果'), null);
           } else {
-            onDone(null, { path: path, index: index, failed: failed });
+            if (fallbacks.length) logFallbacks(fallbacks, points.length);
+            onDone(null, { path: path, index: index, failed: failed, fallbacks: fallbacks });
           }
           return;
         }
         if (onProgress) onProgress(k + 1, total);
         var chunk = points.slice(k * CHUNK_SIZE, Math.min(points.length, (k + 1) * CHUNK_SIZE));
-        snapChunk(chunk, function (anyOk) {
+        snapChunk(chunk, k * CHUNK_SIZE, function (anyOk) {
           if (!anyOk) failed++;
           k++;
           // 让出主线程，分块请求期间界面仍可拖动/播放

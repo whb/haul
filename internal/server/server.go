@@ -16,6 +16,12 @@ func New() http.Handler {
 		staticFS.ServeHTTP(w, r)
 	}))
 
+	// 站点图标：除页面显式声明外，浏览器/书签也会直接请求根路径 /favicon.ico
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, "static/favicon.ico")
+	})
+
 	// 页面
 	mux.HandleFunc("GET /{$}", handlers.Dashboard)
 	mux.HandleFunc("GET /dashboard", handlers.Dashboard)

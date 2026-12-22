@@ -65,6 +65,11 @@
   var dayAxisTotal = 0;
   var dayGaps = [];          // 当前日内的低速断开段
   var dayPosOfIndex = {};    // 全局点索引 -> 当天组内序号
+  // 速度图横向缩放（仅 x 轴）：当前可见区间为当天压缩轴的 [chartViewStart, chartViewStart+chartViewSpan]
+  var CHART_MAX_ZOOM = 64;
+  var chartViewStart = 0;
+  var chartViewSpan = 1;
+  var ctrlKeyHeld = false; // 是否按住 Ctrl/Meta（放大后配合拖动平移时间轴）
   var prevDayLine = { line: null }; // 地图：当前日之前的轨迹（浅红）
   var todayLine = { line: null };   // 地图：当前日未走过的轨迹（深灰）
   var coloredRange = null;          // 分色折线缓存签名
@@ -268,42 +273,112 @@
     seek(indexAtTimeFrac(frac));
   }
 
-  // 曲线区域点击/拖动定位：与回放进度共用时间轴
+  // 曲线区域：滚轮缩放时间轴；点击/拖动定位回放；放大后按住 Ctrl 拖动平移（移动轨迹位置）
   function bindChartScrub() {
     var plot = $('tp-chart-plot');
     if (!plot) return;
-    var dragging = false;
+    var dragging = false, panning = false, panStartX = 0, panStartView = 0;
     function fracOf(e) {
       var r = plot.getBoundingClientRect();
       if (!r.width) return 0;
       return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     }
+    function seekAtViewFrac(v) {
+      pause();
+      seekByDayFraction(viewFracToDay(v));
+    }
     plot.addEventListener('pointerdown', function (e) {
       if (!points.length) return;
       if (e.button != null && e.button !== 0) return;
       dragging = true;
+      panning = false;
+      panStartView = chartViewStart;
       try { plot.setPointerCapture(e.pointerId); } catch (err) {}
-      pause();
-      seekByDayFraction(fracOf(e));
+      // 放大状态下按住 Ctrl 拖动 = 平移视图，不改变回放位置；其余情况按下即定位并连续拖动定位
+      if (!(chartViewZoomed() && (isPanModifier(e) || ctrlKeyHeld))) seekAtViewFrac(fracOf(e));
       e.preventDefault();
     });
     plot.addEventListener('pointermove', function (e) {
       if (!dragging) return;
-      seekByDayFraction(fracOf(e));
+      if (chartViewZoomed() && (panning || isPanModifier(e) || ctrlKeyHeld)) {
+        if (!panning) {
+          panning = true;
+          panStartX = e.clientX;
+          panStartView = chartViewStart;
+          pause();
+          plot.classList.add('panning');
+        }
+        var r = plot.getBoundingClientRect();
+        if (!r.width) return;
+        chartViewStart = panStartView - ((e.clientX - panStartX) / r.width) * chartViewSpan;
+        clampChartView();
+        drawCurrentDayChart();
+        updateChartPlayhead(timeFracOfIndex(idx));
+        return;
+      }
+      seekAtViewFrac(fracOf(e));
     });
     function endDrag(e) {
       if (!dragging) return;
       dragging = false;
+      panning = false;
+      plot.classList.remove('panning');
       try { plot.releasePointerCapture(e.pointerId); } catch (err) {}
     }
     plot.addEventListener('pointerup', endDrag);
     plot.addEventListener('pointercancel', endDrag);
+    // Ctrl 按下/松开时切换抓手光标
+    function syncModifierState(e) {
+      ctrlKeyHeld = isPanModifier(e);
+      var zoomed = chartViewZoomed();
+      plot.classList.toggle('pan-ready', ctrlKeyHeld && zoomed);
+    }
+    window.addEventListener('keydown', syncModifierState);
+    window.addEventListener('keyup', syncModifierState);
+    window.addEventListener('blur', function () {
+      ctrlKeyHeld = false;
+      plot.classList.remove('pan-ready');
+    });
+    // 缩放倍数角标：点击恢复全天；阻止冒泡避免触发拖动/定位
+    var zbtn = $('tp-chart-zoom');
+    if (zbtn) {
+      zbtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      zbtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (!chartViewZoomed()) return;
+        resetChartView();
+        drawCurrentDayChart();
+        updateChartPlayhead(timeFracOfIndex(idx));
+      });
+    }
+    // 鼠标滚轮：以指针位置为锚点缩放 x 轴（rAF 合并高频事件）
+    var wheelAccum = 0, wheelFrac = 0.5, wheelRaf = 0;
+    plot.addEventListener('wheel', function (e) {
+      if (!points.length || !currentDayGroup()) return;
+      e.preventDefault();
+      var dy = e.deltaY || e.deltaX || 0;
+      if (e.deltaMode === 1) dy *= 16;
+      else if (e.deltaMode === 2) dy *= 100;
+      if (!dy) return;
+      wheelFrac = fracOf(e);
+      wheelAccum += dy;
+      if (wheelRaf) return;
+      wheelRaf = (window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); })(function () {
+        wheelRaf = 0;
+        var delta = wheelAccum;
+        wheelAccum = 0;
+        if (delta > 220) delta = 220;
+        if (delta < -220) delta = -220;
+        zoomChartAt(wheelFrac, Math.exp(-delta * 0.002));
+      });
+    }, { passive: false });
   }
 
-  function fmtAxisTime(ms, withDate) {
+  function fmtAxisTime(ms, withDate, withSeconds) {
     var d = new Date(ms);
     function p(v) { return (v < 10 ? '0' : '') + v; }
     var hm = p(d.getHours()) + ':' + p(d.getMinutes());
+    if (withSeconds) hm += ':' + p(d.getSeconds());
     return withDate ? p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + hm : hm;
   }
 
@@ -529,6 +604,58 @@
     return null;
   }
   function clamp01(v) { return Math.max(0, Math.min(1, Number(v) || 0)); }
+  function chartViewZoomed() { return chartViewSpan < 0.9999; }
+  function dayFracToView(f) { return (f - chartViewStart) / chartViewSpan; }
+  function viewFracToDay(v) { return chartViewStart + v * chartViewSpan; }
+  function clampChartView() {
+    if (!(chartViewSpan > 0) || chartViewSpan >= 1) { chartViewSpan = 1; chartViewStart = 0; return; }
+    if (chartViewSpan < 1 / CHART_MAX_ZOOM) chartViewSpan = 1 / CHART_MAX_ZOOM;
+    var maxStart = 1 - chartViewSpan;
+    if (chartViewStart < 0) chartViewStart = 0;
+    if (chartViewStart > maxStart) chartViewStart = maxStart;
+  }
+  function resetChartView() {
+    chartViewStart = 0;
+    chartViewSpan = 1;
+    syncChartZoomUI();
+  }
+  function isPanModifier(e) { return !!(e && (e.ctrlKey || e.metaKey)); }
+  function syncChartZoomUI() {
+    var plot = $('tp-chart-plot'), btn = $('tp-chart-zoom');
+    var zoomed = chartViewZoomed();
+    if (plot) {
+      plot.classList.toggle('zoomed', zoomed);
+      plot.classList.toggle('pan-ready', zoomed && ctrlKeyHeld);
+    }
+    if (btn) {
+      if (zoomed) {
+        var z = 1 / chartViewSpan;
+        btn.hidden = false;
+        btn.textContent = (z >= 10 ? z.toFixed(0) : z.toFixed(1)) + '×';
+        btn.title = '时间轴已放大 ' + z.toFixed(1) + '×；按住 Ctrl 拖动平移，点击恢复全天显示';
+      } else {
+        btn.hidden = true;
+        btn.textContent = '';
+      }
+    }
+  }
+  // 以鼠标在绘图区的横向比例 viewFrac 为锚点缩放 x 轴（滚轮向上放大）
+  function zoomChartAt(viewFrac, factor) {
+    viewFrac = clamp01(viewFrac);
+    var oldSpan = chartViewSpan;
+    var newSpan = oldSpan / factor;
+    if (newSpan > 1) newSpan = 1;
+    if (newSpan < 1 / CHART_MAX_ZOOM) newSpan = 1 / CHART_MAX_ZOOM;
+    if (newSpan > 0.9999) newSpan = 1;
+    var anchorDay = chartViewStart + viewFrac * oldSpan;
+    var nextStart = anchorDay - viewFrac * newSpan;
+    chartViewSpan = newSpan;
+    chartViewStart = nextStart;
+    clampChartView();
+    syncChartZoomUI();
+    drawCurrentDayChart();
+    updateChartPlayhead(timeFracOfIndex(idx));
+  }
 
   // 读取设置页持久化的轨迹回放配置（缺省 6:00~18:00 / 100km/h）
   function loadTrackSettings() {
@@ -573,7 +700,8 @@
     var SEG = 320, prev = null, segStart = 0;
     for (var k = 0; k <= SEG; k++) {
       var f = k / SEG;
-      var pos = indexAtDayFraction(f);
+      // 先在当前缩放的可见区间内采样，再映射回当天压缩轴查状态
+      var pos = indexAtDayFraction(viewFracToDay(f));
       var it = g.items[Math.max(0, Math.min(g.items.length - 1, pos))];
       var day = isDay(it.ms);
       if (prev === null) { prev = day; segStart = 0; }
@@ -605,38 +733,62 @@
       lab.classList.toggle('flip', y < 20);
     }
   }
-  // 某日在压缩轴上的速度折线（抽稀到 <=800 顶点，并合并共线/重复顶点）
-  // 注意：整日几乎静止时会有大量 y 相同的水平共线顶点，直接写成 SVG 填充路径会让
-  // Chromium GPU 光栅化崩溃（WebGL 上下文丢失 → 底图消失、刷新后无法建图），
-  // 因此去掉多余的共线中间点，只保留转折点（渲染结果完全一致）。
-  function dayPathAx(items, axis, total) {
-    if (!items.length) return '';
-    var stride = Math.max(1, Math.ceil(items.length / 800));
+  // 某日速度折线在可见区间 [vStart, vEnd]（当天压缩轴进度）内的投影；
+  // 抽稀到 <=800 顶点，并合并共线/重复顶点（避免 Chromium GPU 光栅化崩溃）。
+  // 放大后只对可见范围重新采样，细节更密；两端各多取一个点保证线条延伸到视口边缘。
+  function dayPathView(items, axis, total, vStart, vEnd) {
+    var n = items.length;
+    if (!n) return null;
+    var span = vEnd - vStart;
+    if (!(span > 0)) return null;
+    function fracAt(k) {
+      return total > 0 ? clamp01(axis[k] / total) : (n > 1 ? k / (n - 1) : 0);
+    }
+    var a = 0, b = n - 1;
+    if (total > 0 && axis && axis.length === n) {
+      var t0 = vStart * total, t1 = vEnd * total;
+      var lo = 0, hi = n - 1;
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1;
+        if (axis[mid] < t0) lo = mid + 1; else hi = mid;
+      }
+      a = Math.max(0, lo - 1);
+      lo = 0; hi = n - 1;
+      while (lo < hi) {
+        var m2 = (lo + hi + 1) >> 1;
+        if (axis[m2] <= t1) lo = m2; else hi = m2 - 1;
+      }
+      b = Math.min(n - 1, lo + 1);
+    }
+    if (b < a) { var tmp = a; a = b; b = tmp; }
+    var stride = Math.max(1, Math.ceil((b - a + 1) / 800));
     var raw = [];
-    function addPoint(it, k) {
-      var f = total > 0 ? clamp01(axis[k] / total) : (items.length > 1 ? k / (items.length - 1) : 0);
-      var v = Math.max(0, Math.min(chartYMax, it.speed));
-      var x = Number((f * 100).toFixed(2));
-      var y = Number((CHART_Y_BOTTOM - (v / chartYMax) * (CHART_Y_BOTTOM - CHART_Y_TOP)).toFixed(1));
+    function addPoint(k) {
+      var f = fracAt(k);
+      var it = items[k];
+      var x = Number((((f - vStart) / span) * 100).toFixed(3));
+      var v = Math.max(0, Math.min(chartYMax, Number(it.speed) || 0));
+      var y = Number((CHART_Y_BOTTOM - (v / chartYMax) * (CHART_Y_BOTTOM - CHART_Y_TOP)).toFixed(2));
       var prev = raw[raw.length - 1];
       if (prev && prev[0] === x && prev[1] === y) return; // 相同坐标只留一个
       raw.push([x, y]);
     }
-    for (var k = 0; k < items.length; k += stride) addPoint(items[k], k);
-    var last = items.length - 1;
-    if (last % stride !== 0) addPoint(items[last], last);
+    for (var k = a; k <= b; k += stride) addPoint(k);
+    if ((b - a) % stride !== 0) addPoint(b);
     var pts = [];
     for (var i = 0; i < raw.length; i++) {
       if (i > 0 && i < raw.length - 1) {
-        var a = pts[pts.length - 1], b = raw[i], c = raw[i + 1];
-        var cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        var pa = pts[pts.length - 1], pb = raw[i], pc = raw[i + 1];
+        var cross = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
         if (Math.abs(cross) < 1e-6) continue; // 共线中间点丢弃
       }
       pts.push(raw[i]);
     }
-    return pts.map(function (p, idx) {
-      return (idx ? 'L' : 'M') + p[0].toFixed(2) + ',' + p[1].toFixed(1);
+    if (!pts.length) return null;
+    var d = pts.map(function (p, idx) {
+      return (idx ? 'L' : 'M') + p[0].toFixed(3) + ',' + p[1].toFixed(2);
     }).join('');
+    return { d: d, firstX: pts[0][0], lastX: pts[pts.length - 1][0] };
   }
   // 当前日完整曲线用独立 path（淡红），已驶过部分仍由 clip 裁出品牌红
   function ensureCurrentPath() {
@@ -689,40 +841,74 @@
     drawDayNightBands(g);
     drawSpeedLimit();
 
-    var d = dayPathAx(g.items, dayAxis, dayAxisTotal);
-    var area = d + 'L100,' + CHART_Y_BOTTOM + 'L0,' + CHART_Y_BOTTOM + 'Z';
-    setChartPath('tp-chart-current-line', d);
+    var d = dayPathView(g.items, dayAxis, dayAxisTotal, chartViewStart, chartViewStart + chartViewSpan);
+    var area = d ? d.d + 'L' + d.lastX + ',' + CHART_Y_BOTTOM + 'L' + d.firstX + ',' + CHART_Y_BOTTOM + 'Z' : '';
+    setChartPath('tp-chart-current-line', d ? d.d : '');
     setChartPath('tp-chart-current-area', area);
-    setChartPath('tp-chart-passed-line', d);
+    setChartPath('tp-chart-passed-line', d ? d.d : '');
     setChartPath('tp-chart-passed-area', area);
 
-    // x 轴：按当天压缩轴等分取真实时刻，断开处自然出现时间跳跃
+    // x 轴：按可见区间等分取真实时刻；放大到分钟级时显示秒
     var xl = $('tp-chart-xlabels');
     if (xl) {
       xl.innerHTML = '';
+      var withSec = false;
+      if (chartViewZoomed()) {
+        var tA = msAtDayFraction(chartViewStart);
+        var tB = msAtDayFraction(chartViewStart + chartViewSpan);
+        if (isFinite(tA) && isFinite(tB)) {
+          withSec = Math.abs(tB - tA) <= 15 * 60 * 1000;
+        }
+      }
       for (var k = 0; k < 5; k++) {
-        var pos = indexAtDayFraction(k / 4);
+        var tickMs = msAtDayFraction(viewFracToDay(k / 4));
         var span = document.createElement('span');
-        span.textContent = pos >= 0 && g.items[pos] ? fmtAxisTime(g.items[pos].ms, false) : '—';
+        span.textContent = isFinite(tickMs) ? fmtAxisTime(tickMs, false, withSec) : '—';
         xl.appendChild(span);
       }
     }
 
-    // 当天内低速断开标记
+    // 当天内低速断开标记（映射到当前可见区间，超出视口的裁掉）
     var gapsEl = ensureGapsHost();
     if (gapsEl) {
       gapsEl.innerHTML = '';
       dayGaps.forEach(function (gp) {
-        if (gp.e - gp.s >= 0.55) return;
+        var vs = dayFracToView(gp.s), ve = dayFracToView(gp.e);
+        if (ve <= 0 || vs >= 1) return;
+        vs = Math.max(0, vs); ve = Math.min(1, ve);
+        var w = ve - vs;
+        if (w <= 0 || w >= 0.55) return;
         var mark = document.createElement('div');
         mark.className = 'tp-chart-gap';
-        mark.style.left = (gp.s * 100).toFixed(2) + '%';
-        mark.style.width = Math.max(0.5, (gp.e - gp.s) * 100).toFixed(2) + '%';
+        mark.style.left = (vs * 100).toFixed(2) + '%';
+        mark.style.width = Math.max(0.5, w * 100).toFixed(2) + '%';
         mark.title = '时间断开：' + Math.round(gp.realMs / 60000) + ' 分钟低速已压缩';
         gapsEl.appendChild(mark);
       });
     }
     updateDayArrows();
+  }
+  // 当前日压缩轴进度 0..1 -> 插值后的真实时刻（毫秒）；放大后刻度更平滑且不会重复
+  function msAtDayFraction(frac) {
+    var g = currentDayGroup();
+    if (!g || !g.items.length) return NaN;
+    frac = clamp01(frac);
+    if (!(dayAxis && dayAxis.length === g.items.length && dayAxisTotal > 0)) {
+      var k0 = Math.round(frac * (g.items.length - 1));
+      return g.items[k0] ? g.items[k0].ms : NaN;
+    }
+    var target = frac * dayAxisTotal;
+    var lo = 0, hi = dayAxis.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1;
+      if (dayAxis[mid] < target) lo = mid + 1; else hi = mid;
+    }
+    if (lo <= 0) return g.items[0].ms;
+    var a = g.items[lo - 1], b = g.items[lo];
+    var da = dayAxis[lo] - dayAxis[lo - 1];
+    if (!(da > 0)) return b.ms;
+    var t = (target - dayAxis[lo - 1]) / da;
+    return a.ms + (b.ms - a.ms) * t;
   }
   // 当前日压缩轴进度 0..1 -> 当天组内采样点序号（二分）
   function indexAtDayFraction(frac) {
@@ -745,6 +931,7 @@
     var key = activeDayKeyFor(idx);
     if (key === currentDayKey) return;
     currentDayKey = key;
+    resetChartView(); // 切换到另一天时恢复全天视野
     drawCurrentDayChart();
   }
   // 点击/拖动曲线：按当前日压缩轴定位到当天最近的采样点
@@ -832,6 +1019,7 @@
     dayAxisTotal = 0;
     dayGaps = [];
     dayPosOfIndex = {};
+    resetChartView();
     updateDayArrows();
     ['tp-chart-current-line', 'tp-chart-current-area'].forEach(function (id) {
       var el = $(id);
@@ -895,6 +1083,7 @@
     }
 
     buildDayGroups();
+    resetChartView();
     currentDayKey = activeDayKeyFor(idx);
     drawCurrentDayChart(); // 内含 yMax / x轴标签 / 断开标记 / 箭头 / 昼夜背景 / 超速线
   }
@@ -904,10 +1093,24 @@
     if (!ph) return;
     refreshDayHighlight();
     var dayFrac = dayFracOfIndex(idx);
-    ph.style.left = (dayFrac * 100).toFixed(2) + '%';
-    if (clip) clip.setAttribute('width', (dayFrac * 100).toFixed(2));
+    // 放大状态下播放越出视口：翻页跟随，让车辆位置始终可见（每页只重绘一次）
+    if (playing && chartViewZoomed()) {
+      var pv = dayFracToView(dayFrac);
+      if (pv < 0 || pv > 1) {
+        chartViewStart = dayFrac - chartViewSpan * 0.1;
+        clampChartView();
+        syncChartZoomUI();
+        drawCurrentDayChart();
+      }
+    }
+    var v = dayFracToView(dayFrac);
+    var inView = v >= -1e-6 && v <= 1 + 1e-6;
+    ph.style.display = inView ? '' : 'none';
+    var vis = clamp01(v);
+    ph.style.left = (vis * 100).toFixed(2) + '%';
+    if (clip) clip.setAttribute('width', (vis * 100).toFixed(2));
     var passed = $('tp-chart-passed');
-    if (passed) passed.style.display = dayFrac > 0.0005 ? '' : 'none';
+    if (passed) passed.style.display = vis > 0.0005 ? '' : 'none';
     var yPct = CHART_Y_BOTTOM;
     var p = points[idx];
     if (p) {
@@ -919,7 +1122,7 @@
     if (tip) {
       tip.style.top = yPct.toFixed(1) + '%';
       var cls = 'tp-chart-tip';
-      if (dayFrac > 0.84) cls += ' flip';
+      if (vis > 0.84) cls += ' flip';
       // 气泡避开绘图区上下边缘，防止被圆角容器裁切
       if (yPct < 24) cls += ' below';
       else if (yPct > 76) cls += ' above';
@@ -1799,6 +2002,9 @@
           dayGaps: dayGaps.length,
           timed: !!(chartTimes && chartTimes.length),
           yMax: chartYMax,
+          zoom: Number((1 / chartViewSpan).toFixed(3)),
+          viewStart: Number(chartViewStart.toFixed(5)),
+          viewSpan: Number(chartViewSpan.toFixed(5)),
           path: (function () { var el = $('tp-chart-current-line'); return el ? el.getAttribute('d').length : 0; })()
         },
         restStops: restStops.length,

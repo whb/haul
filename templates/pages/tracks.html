@@ -63,7 +63,7 @@
               <span>0</span>
             </div>
             <div class="tp-chart-main">
-              <div class="tp-chart-plot" id="tp-chart-plot" title="点击或拖动调整回放位置">
+              <div class="tp-chart-plot" id="tp-chart-plot" title="滚轮缩放时间轴；Ctrl+拖动平移，拖动调整回放位置">
                 <svg id="tp-chart-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                   <defs>
                     <linearGradient id="tp-grad-full" x1="0" y1="0" x2="0" y2="1">
@@ -98,6 +98,7 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
                 </button>
                 <span class="tp-chart-unit">km/h</span>
+                <button class="tp-chart-zoom" id="tp-chart-zoom" type="button" hidden title="点击恢复全天显示"></button>
                 <div class="tp-chart-limit-label" id="tp-chart-limit-label" aria-hidden="true"></div>
                 <div class="tp-chart-playhead" id="tp-chart-playhead">
                   <span class="tp-chart-dot" id="tp-chart-dot"></span>

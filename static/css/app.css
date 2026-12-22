@@ -663,6 +663,14 @@ td b{font-weight:700}
   background:linear-gradient(180deg,#FBFCFD 0%,#F4F5F7 100%);
   border:1px solid #E8EAEE;box-shadow:inset 0 1px 2px rgba(34,36,40,.03)}
 .tp-chart-plot:focus-within{box-shadow:inset 0 1px 2px rgba(34,36,40,.03),0 0 0 2px rgba(215,16,25,.22)}
+.tp-chart-plot.zoomed{cursor:ew-resize}
+.tp-chart-plot.zoomed.pan-ready{cursor:grab}
+.tp-chart-plot.zoomed.panning{cursor:grabbing}
+.tp-chart-zoom{position:absolute;left:36px;top:3px;z-index:3;height:15px;padding:0 5px;border-radius:8px;
+  border:1px solid rgba(215,16,25,.28);background:rgba(255,255,255,.92);color:var(--accent);
+  font-size:8.5px;font-weight:700;line-height:13px;font-variant-numeric:tabular-nums;cursor:pointer}
+.tp-chart-zoom:hover{background:#fff;border-color:var(--accent)}
+.tp-chart-zoom[hidden]{display:none}
 #tp-chart-svg{position:absolute;inset:0;width:100%;height:100%;display:block;stroke:none}
 /* 昼夜时段背景：白天浅暖、夜晚浅蓝灰，按压缩轴投影分段着色 */
 .tp-band-day{fill:rgba(247,199,84,.10)}
