@@ -35,6 +35,8 @@
   var infoWindow = null;
 
   var selectedSeg = -1;
+  var pointFocus = { seg: -1, pt: -1 }; // 当前联动的异常点（右侧点明细 ↔ 地图）
+  var pointOverlays = [];               // 联动覆盖物：异常点/可信点标记、连线、距离标签
   var layerOn = { raw: true, clean: true, dots: true, anom: true };
   var DOT_COLOR = '#2563EB';
   var DOT_TARGET = 420;      // 单屏最多渲染蓝点数，超出则按视野抽稀
@@ -90,12 +92,32 @@
     toggleOverlay(cleanLine, layerOn.clean);
     drawCleanDots();
     segLines.forEach(function (o) { toggleOverlay(o, layerOn.anom); });
+    syncAnomMarkers();
+    if (selectedHalo && haloOnMap) toggleOverlay(selectedHalo, layerOn.anom && selectedSeg >= 0 && pointFocus.seg < 0);
+    applyPointLayerVisibility();
+  }
+
+  // 异常段代表点：未定位到具体点时只展示选中段；点位联动时隐藏，避免与联动标记重叠
+  function syncAnomMarkers() {
     anomMarkers.forEach(function (o) {
-      // 选中某处异常段时，仅保留该段的代表点标记，其余隐藏以突出对比
-      var keep = layerOn.anom && (selectedSeg < 0 || o._seg === selectedSeg);
+      var keep = layerOn.anom && pointFocus.seg < 0 && (selectedSeg < 0 || o._seg === selectedSeg);
       toggleOverlay(o, keep);
     });
-    if (selectedHalo && haloOnMap) toggleOverlay(selectedHalo, layerOn.anom && selectedSeg >= 0);
+  }
+
+  function applyPointLayerVisibility() {
+    pointOverlays.forEach(function (o) { toggleOverlay(o, layerOn.anom); });
+  }
+
+  // 清除右侧点明细与地图的点位联动覆盖物
+  function clearPointFocus() {
+    if (map && pointOverlays.length) {
+      pointOverlays.forEach(function (o) { if (o) { try { map.remove(o); } catch (e) {} } });
+    }
+    pointOverlays = [];
+    pointFocus.seg = -1;
+    pointFocus.pt = -1;
+    document.querySelectorAll('.csd-row.active').forEach(function (el) { el.classList.remove('active'); });
   }
 
   function setStatus(text, state) {
@@ -236,6 +258,7 @@
 
   function clearAll() {
     closeInfo();
+    clearPointFocus();
     selectedSeg = -1;
     if (dotTimer) { clearTimeout(dotTimer); dotTimer = null; }
     removeCleanDots();
@@ -365,6 +388,115 @@
     return null;
   }
 
+  function clockOnly(s) {
+    s = String(s || '');
+    return s.length >= 19 ? s.slice(11, 19) : (s || '—');
+  }
+
+  function makePinMarker(role, label, pos, z) {
+    return new AMap.Marker({
+      position: pos,
+      content: '<div class="clean-pin ' + role + '"><span class="clean-pin-label">' + esc(label) + '</span><i class="clean-pin-dot"></i></div>',
+      offset: new AMap.Pixel(-14, -14),
+      zIndex: z || 62,
+      bubble: false,
+      title: label
+    });
+  }
+
+  // 地图信息窗：单个异常点及其可信参照点、判定计算过程
+  function openPointInfo(p) {
+    if (!map || !p) return;
+    var html = '<div class="clean-info-win">' +
+      '<div class="ciw-head"><b>异常点 #' + esc(p.seq) + '</b><span class="ciw-reason">' + esc(REASON_LABEL[p.reason] || p.reason) + '</span></div>' +
+      '<div class="ciw-row"><span>时间</span>' + esc(p.time || '—') + '</div>' +
+      '<div class="ciw-row"><span>速度 / 里程表</span>' + esc(p.speed) + ' km/h · ' + Number(p.odo || 0).toFixed(1) + ' km</div>' +
+      '<div class="ciw-row"><span>偏离可信点</span>' + Number(p.dev || 0).toFixed(0) + ' 米</div>';
+    if (p.anchorSeq >= 0) {
+      html += '<div class="ciw-row ciw-anchor"><span>可信点 #' + esc(p.anchorSeq) + '</span>' +
+        esc(clockOnly(p.anchorTime)) + ' · ' + esc(p.anchorSpeed) + ' km/h · ' + Number(p.anchorOdo || 0).toFixed(1) + ' km</div>';
+    }
+    if (p.calc && p.calc.length) {
+      html += '<div class="ciw-calc">' + p.calc.map(function (line) {
+        return '<div class="ciw-calc-line">' + esc(line) + '</div>';
+      }).join('') + '</div>';
+    }
+    html += '</div>';
+    if (!infoWindow) infoWindow = new AMap.InfoWindow({ offset: new AMap.Pixel(0, -42), isCustom: false, autoMove: false });
+    infoWindow.setContent(html);
+    infoWindow.open(map, [Number(p.lng), Number(p.lat)]);
+  }
+
+  // 点击右侧异常点：地图上显示该异常点与其判定参照的可信定位点
+  function focusPoint(segIndex, pointIndex) {
+    if (!map) return;
+    if (!(segIndex >= 0 && segIndex < segments.length)) return;
+    var seg = segments[segIndex];
+    var p = seg && seg.points ? seg.points[pointIndex] : null;
+    if (!p) return;
+    if (!mapReady) {
+      whenMapReady(function () { focusPoint(segIndex, pointIndex); });
+      return;
+    }
+    // 复用异常段选中逻辑（高亮红色偏离段并同步右侧选中态）
+    selectSegment(segIndex, false);
+    clearPointFocus();
+    closeInfo();
+    if (selectedHalo && haloOnMap) { try { selectedHalo.hide(); } catch (e) {} }
+    pointFocus.seg = segIndex;
+    pointFocus.pt = pointIndex;
+    syncAnomMarkers();
+    var row = document.querySelector('.csd-row[data-seg="' + segIndex + '"][data-pt="' + pointIndex + '"]');
+    if (row) row.classList.add('active');
+
+    var anomPos = [Number(p.lng), Number(p.lat)];
+    var hasAnchor = p.anchorSeq >= 0 && isFinite(p.anchorLng) && isFinite(p.anchorLat) &&
+      (p.anchorLng !== 0 || p.anchorLat !== 0);
+    var anchorPos = hasAnchor ? [Number(p.anchorLng), Number(p.anchorLat)] : null;
+    if (hasAnchor) {
+      var link = new AMap.Polyline({
+        path: [anchorPos, anomPos],
+        strokeColor: '#B91C1C',
+        strokeWeight: 2.2,
+        strokeOpacity: 0.95,
+        strokeStyle: 'solid',
+        lineJoin: 'round',
+        lineCap: 'round',
+        borderWeight: 1.2,
+        borderColor: '#FFFFFF',
+        zIndex: 58
+      });
+      map.add(link);
+      pointOverlays.push(link);
+
+      var distText = '位移 ' + Math.round(Number(p.dev) || 0) + ' m';
+      if (p.reason === 'jump') distText += ' · 时间差 ' + Math.round(Number(p.deltaS) || 0) + ' s';
+      var dLabel = new AMap.Marker({
+        position: [(anchorPos[0] + anomPos[0]) / 2, (anchorPos[1] + anomPos[1]) / 2],
+        content: '<div class="clean-pin-dist">' + esc(distText) + '</div>',
+        offset: new AMap.Pixel(0, 0),
+        zIndex: 59,
+        bubble: false
+      });
+      map.add(dLabel);
+      pointOverlays.push(dLabel);
+
+      var aPin = makePinMarker('anchor', '可信点 #' + p.anchorSeq, anchorPos, 61);
+      aPin.on('click', function () { openPointInfo(p); });
+      map.add(aPin);
+      pointOverlays.push(aPin);
+    }
+    var xPin = makePinMarker('anom', '异常点 #' + p.seq, anomPos, 63);
+    xPin.on('click', function () { openPointInfo(p); });
+    map.add(xPin);
+    pointOverlays.push(xPin);
+
+    applyPointLayerVisibility();
+    var pts = hasAnchor ? [anchorPos, anomPos] : [anomPos];
+    var box = boundsOfCoords(pts, 0.2);
+    if (box) focusBox(box, 18);
+  }
+
   function openSegmentInfo(seg) {
     if (!map || !seg) return;
     var pos = segmentAnchorPoint(seg);
@@ -382,6 +514,7 @@
   }
 
   function selectSegment(i, fit) {
+    clearPointFocus();
     selectedSeg = (i >= 0 && i < segments.length) ? i : -1;
     // 高亮选中段，其余异常段降低不透明度
     segLines.forEach(function (line, idx) {
@@ -402,9 +535,7 @@
       if (on) { try { el.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
     });
     // 标记点随选中状态显隐（仅保留选中段的代表点）
-    anomMarkers.forEach(function (m) {
-      toggleOverlay(m, layerOn.anom && (selectedSeg < 0 || m._seg === selectedSeg));
-    });
+    syncAnomMarkers();
     if (selectedSeg < 0) {
       if (selectedHalo && haloOnMap) { try { selectedHalo.hide(); } catch (e) {} }
       return;
@@ -535,6 +666,7 @@
   window.haulClean = {
     load: load,
     focusSegment: focusSegment,
+    focusPoint: focusPoint,
     toggleSegDetail: toggleSegDetail,
     refit: refit,
     debug: function () {
@@ -545,6 +677,12 @@
         removedTotal: removedTotal,
         segments: segments.length,
         selectedSeg: selectedSeg,
+        pointFocus: {
+          seg: pointFocus.seg,
+          pt: pointFocus.pt,
+          overlays: pointOverlays.length,
+          activeRows: document.querySelectorAll('.csd-row.active').length
+        },
         overlays: {
           polylines: (rawLine ? 1 : 0) + (cleanLine ? 1 : 0) + segLines.filter(Boolean).length,
           markers: anomMarkers.length,

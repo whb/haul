@@ -888,18 +888,38 @@ td b{font-weight:700}
 .clean-seg-toggle[aria-expanded="true"] .clean-seg-go{transform:rotate(90deg);color:var(--accent)}
 .clean-seg-detail{padding:0 9px 9px}
 .clean-seg-detail[hidden]{display:none}
-.csd-head{font-size:9.5px;font-weight:700;color:var(--muted);padding:2px 1px 5px}
+.csd-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:9.5px;font-weight:700;color:var(--muted);padding:2px 1px 5px}
+.csd-head em{font-style:normal;font-weight:600;font-size:9px;color:#B0B2B8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .csd-list{display:flex;flex-direction:column;gap:0;background:#fff;border:1px solid #EFE3E4;border-radius:9px;padding:2px 8px}
-.csd-row{display:flex;flex-direction:column;gap:1px;padding:5px 0;border-bottom:1px dashed #F1E7E8}
+.csd-row{display:flex;flex-direction:column;gap:1px;padding:5px 4px;margin:0 -4px;border-bottom:1px dashed #F1E7E8;border-radius:6px;cursor:pointer;transition:background .14s,box-shadow .14s}
 .csd-row:last-child{border-bottom:0}
+.csd-row:hover{background:#FFF8F8}
+.csd-row:focus-visible{outline:2px solid rgba(215,16,25,.45);outline-offset:-2px}
+.csd-row.active{background:#FFF1F2;box-shadow:inset 0 0 0 1px #F0B6BA}
 .csd-line1{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .csd-idx{color:var(--accent);font-weight:700}
 .csd-time{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .csd-dev{margin-left:auto;color:#A2620A;font-weight:700;white-space:nowrap}
 .csd-line2{display:flex;flex-wrap:wrap;gap:1px 8px;font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .csd-reason{color:#8A8D94}
-.csd-coord{color:#6F737B;font-weight:600}
+.csd-coord{color:#6F737B;font-weight:600;align-items:center}
+.csd-coord-no{display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:14px;padding:0 3px;
+  border:1.5px solid #D71019;border-radius:999px;background:#FFF4F4;color:#B20D15;
+  font-size:9px;font-weight:800;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums}
 .csd-addr{font-size:9.5px;color:#8A8D94;line-height:1.4;word-break:break-all}
+.csd-calc{
+  --cc:#C87B1E;
+  margin-top:3px;padding:4px 6px 5px;border-radius:7px;
+  background:#FCF8F2;border:1px solid #EFE3D2;border-left:3px solid var(--cc);
+  font-size:9.5px;line-height:1.55;color:#6B573F;font-variant-numeric:tabular-nums;
+}
+.csd-calc.reason-drift{--cc:#D71019;background:#FFF7F7;border-color:#F6DEDF;border-left-color:var(--cc);color:#74464A}
+.csd-calc.reason-odo-back{--cc:#7C3AED;background:#F9F6FF;border-color:#E6DDF8;border-left-color:var(--cc);color:#574477}
+.csd-calc.reason-time-empty{--cc:#64748B;background:#F7F8FA;border-color:#E5E7EB;border-left-color:var(--cc);color:#555B66}
+.csd-calc-head{font-size:9px;font-weight:800;color:var(--cc);letter-spacing:.3px;margin-bottom:1px}
+.csd-calc-line{word-break:break-word}
+.csd-calc-ref{display:flex;align-items:center;gap:5px;margin-top:3px;padding-top:3px;border-top:1px dashed rgba(120,100,70,.22);font-size:9px;font-weight:700;color:#4E6B5C;word-break:break-word}
+.csd-calc-ref i{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#0E9F6E;box-shadow:0 0 0 2px rgba(14,159,110,.16)}
 .clean-empty-seg{
   display:flex;align-items:center;gap:7px;padding:13px 12px;border-radius:12px;
   background:#EFF7F3;color:#23694D;font-size:11px;font-weight:600;
@@ -941,13 +961,32 @@ td b{font-weight:700}
 }
 
 /* 地图信息窗 */
-.clean-info-win{min-width:176px;padding:2px 2px 1px;font-family:'Inter',sans-serif}
+.clean-info-win{min-width:176px;max-width:276px;padding:2px 2px 1px;font-family:'Inter',sans-serif}
 .ciw-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
 .ciw-head b{font-size:12px;font-weight:800;color:#2A2B2E}
-.ciw-reason{font-size:9.5px;font-weight:700;color:#B20D15;background:#FCE3E5;padding:2px 6px;border-radius:6px}
+.ciw-reason{font-size:9.5px;font-weight:700;color:#B20D15;background:#FCE3E5;padding:2px 6px;border-radius:6px;white-space:nowrap}
 .ciw-row{display:flex;justify-content:space-between;gap:12px;font-size:10.5px;color:#55565C;
   line-height:1.85;font-variant-numeric:tabular-nums}
-.ciw-row span{color:#8C8B92;font-weight:600}
+.ciw-row span{color:#8C8B92;font-weight:600;flex:0 0 auto}
+.ciw-row.ciw-anchor{color:#1F6D50;font-weight:700}
+.ciw-row.ciw-anchor span{color:#0E9F6E}
+.ciw-calc{margin-top:5px;padding:4px 6px 5px;border-radius:6px;background:#FCF8F2;border:1px solid #EFE3D2;border-left:3px solid #C87B1E;font-size:10px;line-height:1.55;color:#6B573F;font-variant-numeric:tabular-nums}
+.ciw-calc-line{word-break:break-word}
+
+/* 点击异常点联动：异常点（正红）与可信参照点（翠绿）标记、连线与距离标签 */
+.clean-pin{position:relative;width:28px;height:28px;font-family:'Inter',sans-serif;cursor:pointer}
+.clean-pin-dot{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2.5px solid #fff;box-sizing:border-box;box-shadow:0 1px 5px rgba(15,23,42,.35)}
+.clean-pin-label{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);white-space:nowrap;padding:2px 7px;border-radius:8px;font-size:10px;font-weight:800;line-height:1.45;color:#fff;box-shadow:0 2px 8px rgba(15,23,42,.22)}
+.clean-pin.anom .clean-pin-dot{background:#D71019;box-shadow:0 0 0 4px rgba(215,16,25,.22),0 1px 5px rgba(15,23,42,.35);animation:cleanPinPulse 1.8s ease-out infinite}
+.clean-pin.anom .clean-pin-label{background:#D71019}
+.clean-pin.anchor .clean-pin-dot{background:#0E9F6E;box-shadow:0 0 0 4px rgba(14,159,110,.20),0 1px 5px rgba(15,23,42,.35)}
+.clean-pin.anchor .clean-pin-label{background:#0E9F6E;bottom:auto;top:calc(100% + 4px)}
+.clean-pin-dist{display:inline-block;transform:translate(-50%,-50%);white-space:nowrap;padding:2px 7px;border-radius:8px;background:#fff;border:1px solid #F0B6BA;color:#B20D15;font-size:9.5px;font-weight:800;line-height:1.45;font-family:'Inter',sans-serif;box-shadow:0 2px 6px rgba(34,36,40,.14);pointer-events:none;font-variant-numeric:tabular-nums}
+@keyframes cleanPinPulse{
+  0%{box-shadow:0 0 0 2px rgba(215,16,25,.34),0 1px 5px rgba(15,23,42,.35)}
+  70%{box-shadow:0 0 0 10px rgba(215,16,25,0),0 1px 5px rgba(15,23,42,.35)}
+  100%{box-shadow:0 0 0 2px rgba(215,16,25,.34),0 1px 5px rgba(15,23,42,.35)}
+}
 
 @media (max-width:1280px){
   .clean-detail-panel{width:310px}

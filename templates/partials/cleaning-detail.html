@@ -69,10 +69,13 @@
         </button>
       </div>
       <div class="clean-seg-detail" id="clean-seg-detail-{{$i}}" hidden>
-        <div class="csd-head">共 {{$s.Count}} 个{{reasonLabel $s.Reason}}点</div>
+        <div class="csd-head"><span>共 {{$s.Count}} 个{{reasonLabel $s.Reason}}点</span><em>点击任意点在地图查看可信参照点</em></div>
         <div class="csd-list">
-          {{range $p := $s.Points}}
-          <div class="csd-row">
+          {{range $pi, $p := $s.Points}}
+          <div class="csd-row" role="button" tabindex="0" data-seg="{{$i}}" data-pt="{{$pi}}"
+               title="点击在地图查看该异常点与计算参照的可信点"
+               onclick="window.haulClean && haulClean.focusPoint({{$i}}, {{$pi}})"
+               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.haulClean && haulClean.focusPoint({{$i}}, {{$pi}});}">
             <div class="csd-line1">
               <span class="csd-idx">#{{$p.Seq}}</span>
               <span class="csd-time">{{if $p.Time}}{{$p.Time}}{{else}}时间为空{{end}}</span>
@@ -83,7 +86,17 @@
               <span>里程表 {{printf "%.1f" $p.Odo}} km</span>
               <span class="csd-reason">{{reasonLabel $p.Reason}}</span>
             </div>
+            {{if $p.Calc}}
+            <div class="csd-calc reason-{{$p.Reason}}">
+              <div class="csd-calc-head">判定计算过程</div>
+              {{range $p.Calc}}<div class="csd-calc-line">{{.}}</div>{{end}}
+              {{if ge $p.AnchorSeq 0}}
+              <div class="csd-calc-ref"><i></i>参照可信点 #{{$p.AnchorSeq}}{{if $p.AnchorTime}} · {{clock $p.AnchorTime}}{{end}} · {{$p.AnchorSpeed}} km/h · 里程表 {{printf "%.1f" $p.AnchorOdo}} km</div>
+              {{end}}
+            </div>
+            {{end}}
             <div class="csd-line2 csd-coord">
+              {{if $p.CoordNo}}<span class="csd-coord-no" title="坐标编号：相同经纬度共用同一编号">{{$p.CoordNo}}</span>{{end}}
               <span>东经 {{printf "%.6f" $p.Lng}}°</span>
               <span>北纬 {{printf "%.6f" $p.Lat}}°</span>
             </div>

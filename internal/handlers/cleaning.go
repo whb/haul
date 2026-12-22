@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"math"
 	"net/http"
 	"sort"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"haul/internal/geo"
+	"haul/internal/track"
 )
 
 // CleanSegment 一处异常时段（5 分钟内连续出现的异常点合并展示）
@@ -36,7 +38,25 @@ type CleanPointDetail struct {
 	Reason  string  `json:"reason"`
 	Lng     float64 `json:"lng"`
 	Lat     float64 `json:"lat"`
+	CoordNo int     `json:"coordNo,omitempty"` // 坐标圈号：按出现顺序编号，相同经纬度共用编号
 	Address string  `json:"address,omitempty"`
+
+	// 判定所参照的可信点（原始点下标及属性），用于展示计算过程与地图联动
+	AnchorSeq   int     `json:"anchorSeq"`
+	AnchorTime  string  `json:"anchorTime,omitempty"`
+	AnchorSpeed int     `json:"anchorSpeed"`
+	AnchorOdo   float64 `json:"anchorOdo"`
+	AnchorLng   float64 `json:"anchorLng,omitempty"`
+	AnchorLat   float64 `json:"anchorLat,omitempty"`
+	// 计算中间量
+	DeltaS     float64  `json:"deltaS"`
+	DeltaOdo   float64  `json:"deltaOdo"`
+	AllowedM   float64  `json:"allowedM,omitempty"`
+	ImpliedKmh float64  `json:"impliedKmh,omitempty"`
+	ReturnSeq  int      `json:"returnSeq,omitempty"`
+	ReturnTime string   `json:"returnTime,omitempty"`
+	ReturnM    float64  `json:"returnM,omitempty"`
+	Calc       []string `json:"calc,omitempty"`
 }
 
 // CleanMarker 异常时段中的代表异常点（首点 / 偏离最大点 / 末点）
@@ -140,6 +160,7 @@ func buildCleanSegments(removed []TrackRemovedPoint) ([]CleanSegment, CleanReaso
 			seg.Points = append(seg.Points, CleanPointDetail{
 				Seq: r.RawSeq, Time: r.Time(), Speed: r.Speed, Odo: r.Odometer,
 				Dev: r.DeviationM, Reason: r.Reason, Lng: r.Lng, Lat: r.Lat, Address: r.Address,
+				AnchorSeq: r.AnchorSeq, AnchorLng: r.AnchorLng, AnchorLat: r.AnchorLat,
 			})
 		}
 		// 取出现次数最多的原因作为该段主原因
@@ -226,17 +247,141 @@ func cleanFilesFiltered(q string) []TrackFile {
 	return out
 }
 
+// enrichCleanSegments 基于原始轨迹点补全每个异常点的可信参照点与判定计算过程。
+// raw 顺序须与 track_removed_points.raw_seq 的生成顺序一致（即 TrackRawPoints 的返回顺序）。
+func enrichCleanSegments(segs []CleanSegment, raw []TrackPoint) {
+	for si := range segs {
+		for pi := range segs[si].Points {
+			p := &segs[si].Points[pi]
+			if p.AnchorSeq >= 0 && p.AnchorSeq < len(raw) {
+				anchor := &raw[p.AnchorSeq]
+				p.AnchorLng, p.AnchorLat = anchor.Lng, anchor.Lat
+				p.AnchorTime = effectiveTimeStr(anchor.ServerTime, anchor.DeviceTime)
+				p.AnchorSpeed = anchor.Speed
+				p.AnchorOdo = anchor.Odometer
+				p.DeltaOdo = p.Odo - anchor.Odometer
+				if at, okA := parseCleanTime(p.AnchorTime); okA {
+					if pt, okP := parseCleanTime(p.Time); okP {
+						ds := pt.Sub(at).Seconds()
+						if ds < 0 {
+							ds = 0
+						}
+						p.DeltaS = ds
+					}
+				}
+			} else {
+				p.AnchorSeq = -1
+			}
+			p.Calc = cleanPointCalc(p, raw)
+		}
+	}
+}
+
+// findDriftReturn 复现往返漂移判定时的回看：后续 12 个点内是否存在回到可信点 150m 内的点。
+func findDriftReturn(raw []TrackPoint, anchorSeq, pointIdx int) (int, string, float64, bool) {
+	if anchorSeq < 0 || anchorSeq >= len(raw) || pointIdx < 0 || pointIdx >= len(raw) {
+		return 0, "", 0, false
+	}
+	anchor := raw[anchorSeq]
+	prevT := effectiveTime(raw[pointIdx].ServerTime, raw[pointIdx].DeviceTime)
+	end := pointIdx + 1 + track.CleanDriftLookahead
+	if end > len(raw) {
+		end = len(raw)
+	}
+	for j := pointIdx + 1; j < end; j++ {
+		tj := effectiveTime(raw[j].ServerTime, raw[j].DeviceTime)
+		if tj.IsZero() || prevT.IsZero() {
+			break
+		}
+		if tj.Sub(prevT).Seconds() > track.CleanGapS {
+			break
+		}
+		d := track.HaversineKm(anchor.Lat, anchor.Lng, raw[j].Lat, raw[j].Lng) * 1000
+		if d < track.CleanDriftReturnM {
+			return j, effectiveTimeStr(raw[j].ServerTime, raw[j].DeviceTime), d, true
+		}
+		prevT = tj
+	}
+	return 0, "", 0, false
+}
+
+// cleanPointCalc 生成异常点判定结果摘要（与 track.Clean 的公式/阈值保持一致）。
+// 界面只在“轨迹清洗”页展示，按用户要求精简为单行关键数据。
+func cleanPointCalc(p *CleanPointDetail, raw []TrackPoint) []string {
+	switch p.Reason {
+	case track.ReasonJump:
+		dt := p.DeltaS
+		if dt < 0 {
+			dt = 0
+		}
+		allowed := track.CleanJumpBaseM + (track.CleanMaxSpeedKmh/3.6)*dt
+		p.AllowedM = allowed
+		if dt > 0 {
+			implied := p.Dev / dt * 3.6
+			p.ImpliedKmh = implied
+			return []string{fmt.Sprintf("位移 %.0f m，时间差 %.0f s，等效 %.0f km/h", p.Dev, dt, implied)}
+		}
+		return []string{fmt.Sprintf("位移 %.0f m，时间差 0 s", p.Dev)}
+	case track.ReasonOdoBack:
+		return []string{fmt.Sprintf("位移 %.0f m，里程表 %.1f → %.1f km（%+.2f km）",
+			p.Dev, p.AnchorOdo, p.Odo, p.DeltaOdo)}
+	case track.ReasonDrift:
+		if j, t, d, ok := findDriftReturn(raw, p.AnchorSeq, p.Seq); ok {
+			p.ReturnSeq = j
+			p.ReturnTime = t
+			p.ReturnM = d
+			return []string{fmt.Sprintf("距可信点 %.0f m，速度 %d km/h，第 %d 点回到 %.0f m 内",
+				p.Dev, p.Speed, j-p.Seq, d)}
+		}
+		return []string{fmt.Sprintf("距可信点 %.0f m，速度 %d km/h", p.Dev, p.Speed)}
+	case track.ReasonTimeEmpty:
+		return []string{"设备时间缺失，无法计算时间差"}
+	}
+	return nil
+}
+
+// assignCleanCoordNumbers 为异常点坐标分配圈号：每个异常段内独立编号，从 1 递增，
+// 同一异常段内经纬度相同（按界面显示的 6 位小数比较）的点共用同一编号。
+func assignCleanCoordNumbers(segs []CleanSegment) {
+	for si := range segs {
+		nums := make(map[string]int)
+		next := 0
+		for pi := range segs[si].Points {
+			p := &segs[si].Points[pi]
+			key := fmt.Sprintf("%.6f,%.6f", p.Lng, p.Lat)
+			n, ok := nums[key]
+			if !ok {
+				next++
+				n = next
+				nums[key] = n
+			}
+			p.CoordNo = n
+		}
+	}
+}
+
 func cleanDetailState(fileID int64) ([]CleanSegment, CleanReasonCounts) {
 	removed, _ := TrackRemovedPoints(fileID)
 	segs, counts := buildCleanSegments(removed)
+	// 关联原始点补全可信参照点时间/速度/里程及判定计算过程
+	if raw, err := TrackRawPoints(fileID); err == nil {
+		enrichCleanSegments(segs, raw)
+	}
 	// 明细中的经纬度转换为地图展示坐标系（GCJ02），与地图标记位置一致
 	for i := range segs {
 		for j := range segs[i].Points {
-			x, y := geo.WGS84ToGCJ02(segs[i].Points[j].Lng, segs[i].Points[j].Lat)
-			segs[i].Points[j].Lng = math.Round(x*1e6) / 1e6
-			segs[i].Points[j].Lat = math.Round(y*1e6) / 1e6
+			p := &segs[i].Points[j]
+			x, y := geo.WGS84ToGCJ02(p.Lng, p.Lat)
+			p.Lng = math.Round(x*1e6) / 1e6
+			p.Lat = math.Round(y*1e6) / 1e6
+			if p.AnchorSeq >= 0 && (p.AnchorLng != 0 || p.AnchorLat != 0) {
+				ax, ay := geo.WGS84ToGCJ02(p.AnchorLng, p.AnchorLat)
+				p.AnchorLng = math.Round(ax*1e6) / 1e6
+				p.AnchorLat = math.Round(ay*1e6) / 1e6
+			}
 		}
 	}
+	assignCleanCoordNumbers(segs)
 	return segs, counts
 }
 
@@ -375,6 +520,8 @@ func CleanCompareAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	segments, counts := buildCleanSegments(removed)
+	// 关联原始点补全可信参照点与判定计算过程（raw 顺序即 raw_seq 下标）
+	enrichCleanSegments(segments, raw)
 	runs := buildCleanRuns(removed)
 	// 每段原始路径上限：异常时段可能持续较久，抽稀后仅用于红色高亮展示
 	const maxSegPts = 500
@@ -386,9 +533,13 @@ func CleanCompareAPI(w http.ResponseWriter, r *http.Request) {
 		segments[i].Markers = representativeMarkers(run, conv)
 		// 明细坐标与地图使用同一坐标系（GCJ02），6 位小数
 		for j := range segments[i].Points {
-			x, y := conv(segments[i].Points[j].Lng, segments[i].Points[j].Lat)
-			segments[i].Points[j].Lng = x
-			segments[i].Points[j].Lat = y
+			p := &segments[i].Points[j]
+			x, y := conv(p.Lng, p.Lat)
+			p.Lng, p.Lat = x, y
+			if p.AnchorSeq >= 0 && (p.AnchorLng != 0 || p.AnchorLat != 0) {
+				ax, ay := conv(p.AnchorLng, p.AnchorLat)
+				p.AnchorLng, p.AnchorLat = ax, ay
+			}
 		}
 
 		// 构造该异常时段的原始轨迹路径：起始可信点 → 时段内全部原始点 → 下一个保留点
@@ -439,6 +590,7 @@ func CleanCompareAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		segments[i].Path = path
 	}
+	assignCleanCoordNumbers(segments)
 
 	renderJSON(w, map[string]interface{}{
 		"file": map[string]interface{}{

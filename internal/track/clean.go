@@ -29,6 +29,19 @@ const (
 	cleanReanchorMoveM  = 500.0 // 重锚链首末位移下限（米）
 )
 
+// 判定参数对外导出，供异常明细展示计算过程时与算法保持同一套阈值。
+const (
+	CleanJumpBaseM      = cleanGateBaseM
+	CleanMaxSpeedKmh    = cleanMaxSpeedKmh
+	CleanOdoBackKm      = cleanOdoBackKm
+	CleanDriftFarM      = cleanFarM
+	CleanDriftReturnM   = cleanReturnM
+	CleanDriftOdoEps    = cleanOdoEps
+	CleanDriftSpeedMax  = cleanSpeedEps
+	CleanDriftLookahead = cleanLookahead
+	CleanGapS           = cleanGapS
+)
+
 const (
 	ReasonDrift     = "drift"      // 往返漂移：跳出去又跳回
 	ReasonJump      = "jump"       // 位移-时间不一致（物理上不可能）
