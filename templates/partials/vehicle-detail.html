@@ -4,7 +4,7 @@
     <h2>{{.Vehicle.Code}}</h2>
     <span class="mini-badge {{statusClass .Vehicle.Status}}">{{statusLabel .Vehicle.Status}}</span>
   </div>
-  <button class="icon-btn small" title="关闭面板" aria-label="关闭面板" onclick="document.getElementById('detail-panel').classList.add('collapsed')">
+  <button class="icon-btn small" title="关闭面板" aria-label="关闭面板" onclick="closeDetailPanel()">
     <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </button>
 </div>

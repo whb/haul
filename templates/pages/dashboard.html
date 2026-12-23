@@ -79,8 +79,17 @@ function setTab(el){
   document.querySelectorAll('.filter-tabs .tab').forEach(function(t){t.classList.remove('active')});
   el.classList.add('active');
 }
+function openDetailPanel(){
+  var panel=document.getElementById('detail-panel');
+  if(panel) panel.classList.remove('collapsed');
+}
+function closeDetailPanel(){
+  var panel=document.getElementById('detail-panel');
+  if(panel) panel.classList.add('collapsed');
+}
 function selectVehicle(id){
   document.querySelectorAll('.fleet-item').forEach(function(el){el.classList.toggle('selected', Number(el.dataset.id)===Number(id))});
+  openDetailPanel();
   htmx.ajax('GET','/frag/vehicle-detail?v='+id,{target:'#detail-panel',swap:'innerHTML'});
   if(window.haulMap) window.haulMap.select(id);
 }
