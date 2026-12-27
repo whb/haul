@@ -43,11 +43,14 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
   --rail-w:72px;
   width:var(--rail-w);flex:0 0 var(--rail-w);background:#fff;
   display:flex;flex-direction:column;align-items:stretch;
-  padding:14px 12px 12px;gap:6px;border-right:1px solid rgba(34,36,40,.05);z-index:5;
-  overflow:hidden;
+  padding:14px 12px 12px;gap:6px;border-right:1px solid rgba(34,36,40,.05);z-index:30;
+  overflow:visible;position:relative;
   /* 手动展开/收起：缓出曲线 ease-out */
   transition:width .6s cubic-bezier(.19,1,.22,1),flex-basis .6s cubic-bezier(.19,1,.22,1);
 }
+/* 侧栏内容位于指示器之上；浮出菜单在内容层之上 */
+.rail>.rail-logo,.rail>.rail-divider,.rail-spacer,.rail-footer{position:relative;z-index:1}
+.rail-group-body{position:relative;z-index:1}
 /* 展开状态由 html.rail-expanded 控制（仅点击按钮切换，悬停/聚焦不再自动展开） */
 .rail-expanded .rail{width:240px;flex-basis:240px}
 
@@ -74,24 +77,128 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 }
 .rail-brand{font-size:15px;font-weight:800;letter-spacing:2px;color:var(--ink)}
 .rail-divider{width:100%;height:1px;background:var(--line);margin:6px 0 4px;flex:0 0 auto}
-.rail-item{
-  position:relative;height:40px;min-height:40px;border-radius:10px;
+
+/* 导航区 + 共享滑动高亮：整块高亮沿菜单平滑滑动并随目标宽度变形 */
+.rail-nav{display:flex;flex-direction:column;gap:4px;min-height:0;flex:0 1 auto}
+.rail-indicator{
+  position:absolute;left:0;top:0;width:48px;height:36px;border-radius:10px;
+  background:#FDECEE;box-shadow:inset 0 0 0 1px rgba(215,16,25,.06);
+  pointer-events:none;z-index:0;transform:translate3d(0,0,0);opacity:0;
+  transition:transform .52s cubic-bezier(.4,0,.2,1),width .52s cubic-bezier(.4,0,.2,1),
+             height .52s cubic-bezier(.4,0,.2,1),opacity .2s ease,box-shadow .3s ease;
+  will-change:transform,width,height;
+}
+.rail-indicator.is-sliding{box-shadow:0 0 0 3px rgba(215,16,25,.09),inset 0 0 0 1px rgba(215,16,25,.08)}
+.rail-indicator.is-tracking{transition:none!important}
+.rail-indicator::before{
+  content:'';position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;
+  background:linear-gradient(180deg,#F0474F,var(--accent-deep));
+  box-shadow:0 0 8px rgba(215,16,25,.28);
+}
+
+/* 手风琴分组 */
+.rail-group{display:flex;flex-direction:column;gap:3px}
+.rail-group-head{
+  position:relative;z-index:1;height:40px;min-height:40px;width:100%;border-radius:10px;
   display:flex;align-items:center;gap:14px;
-  /* 折叠态：左右内边距按 24px 图标等分，图标居中；右侧留白不再偏大 */
   padding:0 calc((100% - 24px) / 2);
+  color:#8A8D95;text-align:left;
+  transition:background .2s ease-out,color .2s ease-out;
+}
+.rail-group-head:hover{background:#EEF0F2;color:var(--ink)}
+.rail-group-head:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rail-group-head .rail-ico svg{width:19px;height:19px}
+.rail-group-head .rail-label{font-size:12.5px;font-weight:700}
+.rail-group-head .rail-chev{
+  width:14px;height:14px;margin-left:auto;opacity:.65;
+  transition:transform .42s cubic-bezier(.34,1.4,.64,1),opacity .24s ease,color .2s ease;
+}
+.rail-chev{display:none}
+.rail-group.is-current .rail-group-head{color:var(--accent)}
+.rail-group.is-flyout > .rail-group-head{background:#EEF0F2;color:var(--ink)}
+.rail-group.is-open > .rail-group-head{color:var(--ink)}
+.rail-group.is-open > .rail-group-head:hover{background:#EEF0F2}
+.rail-group.is-open > .rail-group-head .rail-chev{transform:rotate(90deg);opacity:1;color:var(--accent)}
+.rail-group-body{
+  height:0;overflow:hidden;opacity:0;
+  transition:height .5s cubic-bezier(.4,0,.2,1),opacity .32s ease;
+}
+.rail-group.is-open > .rail-group-body{opacity:1}
+.rail-group-inner{
+  display:flex;flex-direction:column;gap:3px;
+  margin-left:22px;padding-left:12px;position:relative;
+}
+/* 手风琴展开时子项错峰淡入 + 图标轻微下落 */
+.rail-group-inner .rail-item{opacity:0;transition:opacity .28s ease,background .18s ease-out,color .18s ease-out}
+.rail-group-inner .rail-item .rail-ico{transform:translateY(-4px);transition:transform .38s cubic-bezier(.4,0,.2,1)}
+.rail-group.is-open > .rail-group-body .rail-group-inner .rail-item{opacity:1;transition-delay:var(--stagger,0ms)}
+.rail-group.is-open > .rail-group-body .rail-group-inner .rail-item .rail-ico{transform:none;transition-delay:var(--stagger,0ms)}
+.rail-group-inner::before{
+  content:'';position:absolute;left:0;top:10px;bottom:10px;width:1px;
+  background:linear-gradient(180deg,transparent,var(--line) 20%,var(--line) 80%,transparent);
+}
+/* 折叠态收起全部子项，仅展示分组图标 */
+.rail.is-collapsed .rail-group-body{height:0!important;opacity:0!important;visibility:hidden}
+
+/* ④ 浮出式二级菜单：收折态单击分组图标直接唤出，向右滑入并逐项淡入 */
+.rail-flyout{
+  position:absolute;left:calc(100% + 10px);top:0;width:198px;padding:8px;
+  background:#fff;border:1px solid rgba(34,36,40,.08);border-radius:14px;
+  box-shadow:0 18px 44px rgba(34,36,40,.16),0 2px 8px rgba(34,36,40,.06);
+  z-index:40;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translateX(-16px) scale(.94);transform-origin:left center;
+  transition:opacity .26s ease,transform .4s cubic-bezier(.34,1.15,.5,1),visibility 0s linear .4s;
+}
+.rail-flyout::before{
+  content:'';position:absolute;left:-6px;top:var(--arrow-top,16px);width:10px;height:10px;
+  background:#fff;border-left:1px solid rgba(34,36,40,.08);border-bottom:1px solid rgba(34,36,40,.08);
+  transform:rotate(45deg);
+}
+.rail-group.is-flyout > .rail-flyout{
+  opacity:1;visibility:visible;pointer-events:auto;transform:translateX(0) scale(1);
+  transition:opacity .28s ease-out,transform .44s cubic-bezier(.34,1.15,.5,1),visibility 0s;
+}
+.rail-flyout-title{
+  font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.5px;padding:4px 10px 8px;
+}
+.rail-flyout-list{position:relative;display:flex;flex-direction:column;gap:3px}
+.rail-flyout-indicator{
+  position:absolute;left:0;top:0;width:100%;height:36px;border-radius:9px;
+  background:#FDECEE;box-shadow:inset 0 0 0 1px rgba(215,16,25,.06);
+  pointer-events:none;z-index:0;opacity:0;
+  transition:transform .42s cubic-bezier(.4,0,.2,1),opacity .24s ease;
+}
+.rail-flyout-indicator::before{
+  content:'';position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;
+  background:linear-gradient(180deg,#F0474F,var(--accent-deep));
+  box-shadow:0 0 8px rgba(215,16,25,.28);
+}
+.rail-flyout .rail-item{
+  z-index:1;padding:0 10px;opacity:0;transform:translateX(-10px) translateY(-3px);
+  transition:background .18s ease-out,color .18s ease-out,opacity .3s ease,transform .4s cubic-bezier(.4,0,.2,1);
+}
+.rail-group.is-flyout .rail-flyout .rail-item{opacity:1;transform:translateX(0) translateY(0)}
+.rail.is-collapsed .rail-flyout .rail-label{opacity:1;transform:none;pointer-events:auto}
+
+.rail-item{
+  position:relative;z-index:1;height:36px;min-height:36px;border-radius:9px;
+  display:flex;align-items:center;gap:10px;
+  padding:0 8px;
   color:#8A8D95;transition:background .18s ease-out,color .18s ease-out;flex:0 0 auto;
 }
 .rail-ico{width:24px;height:24px;flex:0 0 24px;display:grid;place-items:center}
-.rail-item svg{width:19px;height:19px}
+.rail-item svg{width:18px;height:18px}
 .rail-item .rail-label{font-size:12.5px;font-weight:600}
 .rail-item:hover{background:#EEF0F2;color:var(--ink)}
-.rail-item.active{background:#FDECEE;color:var(--accent)}
-.rail-item.active::before{content:'';position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
-.rail-dot{position:absolute;right:6px;top:9px;width:6px;height:6px;border-radius:50%;background:var(--accent);border:1.5px solid #fff}
+.rail-item.active{color:var(--accent)}
+.rail-item.active:hover{background:transparent;color:var(--accent-deep)}
+.rail-item.active .rail-label{font-weight:700}
+.rail-dot{position:absolute;right:8px;top:8px;width:6px;height:6px;border-radius:50%;background:var(--accent);border:1.5px solid #fff}
 .rail-spacer{flex:1}
+.rail-footer{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
 /* 手动展开 / 收起按钮 */
 .rail-toggle{
-  width:100%;height:40px;flex:0 0 40px;border-radius:10px;margin-top:2px;
+  width:100%;height:40px;flex:0 0 40px;border-radius:10px;
   display:flex;align-items:center;gap:14px;padding:0 calc((100% - 24px) / 2);
   color:#8A8D95;transition:background .18s ease-out,color .18s ease-out;
 }
@@ -105,12 +212,19 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
   height:38px;flex:0 0 auto;display:flex;align-items:center;gap:12px;
   padding:0 calc((100% - 34px) / 2);
 }
+/* 折叠态：footer 设置项图标居中 */
+.rail.is-collapsed .rail-footer .rail-item{padding:0 calc((100% - 24px) / 2)}
+.rail.is-collapsed .rail-dot{right:6px;top:9px}
 /* 展开态：恢复左对齐行内布局 */
 .rail-expanded .rail-logo{padding-left:0}
-.rail-expanded .rail-item,
+.rail-expanded .rail-group-head,
 .rail-expanded .rail-toggle{padding:0 7px}
+.rail-expanded .rail-chev{display:block}
+.rail-expanded .rail-group-inner{margin-left:19px;padding-left:10px}
+.rail-expanded .rail-footer .rail-item{padding:0 7px;height:40px;min-height:40px}
 .rail-expanded .rail-avatar{padding:0 2px}
-.rail-expanded .rail-dot{right:12px}
+.rail-expanded .rail-group-head .rail-dot{right:30px}
+.rail-expanded .rail-footer .rail-dot{right:12px}
 .rail-avatar-mark{
   width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:#6C7C72;color:#fff;
   display:grid;place-items:center;font-size:11px;font-weight:700;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.12);
@@ -480,7 +594,9 @@ td b{font-weight:700}
 }
 /* 减少动态效果偏好 */
 @media (prefers-reduced-motion:reduce){
-  .rail,.rail-label{transition-duration:.01ms!important;transition-delay:0ms!important}
+  .rail,.rail-label,.rail-indicator,.rail-group-body,.rail-chev,.rail-toggle .rail-ico,
+  .rail-group-inner .rail-item,.rail-group-inner .rail-item .rail-ico,
+  .rail-flyout,.rail-flyout-indicator,.rail-flyout .rail-item{transition-duration:.01ms!important;transition-delay:0ms!important}
 }
 
 /* ===== 高德地图（JS API v2） ===== */

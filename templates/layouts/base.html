@@ -37,58 +37,96 @@
 </head>
 <body>
 <div class="app-shell {{.Page}}-shell">
-  <!-- 左侧图标导航：手动展开 / 收起 -->
+  <!-- 左侧图标导航：可折叠 + 手风琴分组 + 滑动指示器 -->
   <nav class="rail" id="rail" aria-label="主导航">
+    <span class="rail-indicator" id="rail-indicator" aria-hidden="true"></span>
     <a class="rail-logo" href="/" aria-label="祥龙物流首页">
       <span class="rail-logo-mark">祥</span>
       <span class="rail-label rail-brand">祥龙物流</span>
     </a>
     <div class="rail-divider"></div>
-    <a class="rail-item {{if eq .Page "dashboard"}}active{{end}}" href="/dashboard" title="实时调度" aria-label="实时调度">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
-      <span class="rail-label">实时调度</span>
-    </a>
-    <a class="rail-item {{if eq .Page "fleet"}}active{{end}}" href="/fleet" title="车队管理" aria-label="车队管理">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg></span>
-      <span class="rail-label">车队管理</span>
-    </a>
-    <a class="rail-item {{if eq .Page "routes"}}active{{end}}" href="/routes" title="线路管理" aria-label="线路管理">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H14a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h5.5"/></svg></span>
-      <span class="rail-label">线路管理</span>
-    </a>
-    <a class="rail-item {{if eq .Page "stops"}}active{{end}}" href="/stops" title="配送站点" aria-label="配送站点">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
-      <span class="rail-label">配送站点</span>
-    </a>
-    <a class="rail-item {{if eq .Page "analytics"}}active{{end}}" href="/analytics" title="数据分析" aria-label="数据分析">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
-      <span class="rail-label">数据分析</span>
-    </a>
-    <a class="rail-item {{if eq .Page "tracks"}}active{{end}}" href="/tracks" title="车辆轨迹" aria-label="车辆轨迹">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M12 3a6 6 0 0 1 6 6c0 4.5-6 12-6 12S6 13.5 6 9a6 6 0 0 1 6-6z"/><path d="M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0"/></svg></span>
-      <span class="rail-label">车辆轨迹</span>
-    </a>
-    <a class="rail-item {{if eq .Page "cleaning"}}active{{end}}" href="/cleaning" title="轨迹清洗" aria-label="轨迹清洗">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/><path d="M17 15l2 2 4-4" transform="translate(-2 -1)"/></svg></span>
-      <span class="rail-label">轨迹清洗</span>
-    </a>
-    <a class="rail-item {{if eq .Page "alerts"}}active{{end}}" href="/alerts" title="告警中心" aria-label="告警中心">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9zM10 21h4"/></svg></span>
-      <span class="rail-label">告警中心</span>
-      {{if gt .Stats.OpenAlerts 0}}<i class="rail-dot"></i>{{end}}
-    </a>
+
+    <div class="rail-nav" id="rail-nav">
+
+      <div class="rail-group {{if or (eq .Page "dashboard") (eq .Page "alerts")}}is-current is-open{{end}}" data-group="dispatch">
+        <button class="rail-group-head" type="button" aria-expanded="{{if or (eq .Page "dashboard") (eq .Page "alerts")}}true{{else}}false{{end}}" title="调度监控" aria-label="调度监控">
+          <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>
+          <span class="rail-label">调度监控</span>
+          <svg class="rail-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+          {{if gt .Stats.OpenAlerts 0}}<i class="rail-dot"></i>{{end}}
+        </button>
+        <div class="rail-group-body"><div class="rail-group-inner">
+          <a class="rail-item {{if eq .Page "dashboard"}}active{{end}}" href="/dashboard" title="实时调度" aria-label="实时调度">
+            <span class="rail-ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+            <span class="rail-label">实时调度</span>
+          </a>
+          <a class="rail-item {{if eq .Page "alerts"}}active{{end}}" href="/alerts" title="告警中心" aria-label="告警中心">
+            <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9zM10 21h4"/></svg></span>
+            <span class="rail-label">告警中心</span>
+            {{if gt .Stats.OpenAlerts 0}}<i class="rail-dot"></i>{{end}}
+          </a>
+        </div></div>
+      </div>
+
+      <div class="rail-group {{if or (eq .Page "fleet") (eq .Page "routes") (eq .Page "stops")}}is-current is-open{{end}}" data-group="fleet">
+        <button class="rail-group-head" type="button" aria-expanded="{{if or (eq .Page "fleet") (eq .Page "routes") (eq .Page "stops")}}true{{else}}false{{end}}" title="车队运营" aria-label="车队运营">
+          <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg></span>
+          <span class="rail-label">车队运营</span>
+          <svg class="rail-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <div class="rail-group-body"><div class="rail-group-inner">
+          <a class="rail-item {{if eq .Page "fleet"}}active{{end}}" href="/fleet" title="车队管理" aria-label="车队管理">
+            <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg></span>
+            <span class="rail-label">车队管理</span>
+          </a>
+          <a class="rail-item {{if eq .Page "routes"}}active{{end}}" href="/routes" title="线路管理" aria-label="线路管理">
+            <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H14a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h5.5"/></svg></span>
+            <span class="rail-label">线路管理</span>
+          </a>
+          <a class="rail-item {{if eq .Page "stops"}}active{{end}}" href="/stops" title="配送站点" aria-label="配送站点">
+            <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+            <span class="rail-label">配送站点</span>
+          </a>
+        </div></div>
+      </div>
+
+      <div class="rail-group {{if or (eq .Page "tracks") (eq .Page "cleaning") (eq .Page "analytics")}}is-current is-open{{end}}" data-group="track">
+        <button class="rail-group-head" type="button" aria-expanded="{{if or (eq .Page "tracks") (eq .Page "cleaning") (eq .Page "analytics")}}true{{else}}false{{end}}" title="轨迹分析" aria-label="轨迹分析">
+          <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M12 3a6 6 0 0 1 6 6c0 4.5-6 12-6 12S6 13.5 6 9a6 6 0 0 1 6-6z"/><path d="M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0"/></svg></span>
+          <span class="rail-label">轨迹分析</span>
+          <svg class="rail-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <div class="rail-group-body"><div class="rail-group-inner">
+          <a class="rail-item {{if eq .Page "tracks"}}active{{end}}" href="/tracks" title="车辆轨迹" aria-label="车辆轨迹">
+            <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M12 3a6 6 0 0 1 6 6c0 4.5-6 12-6 12S6 13.5 6 9a6 6 0 0 1 6-6z"/><path d="M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0"/></svg></span>
+            <span class="rail-label">车辆轨迹</span>
+          </a>
+          <a class="rail-item {{if eq .Page "cleaning"}}active{{end}}" href="/cleaning" title="轨迹清洗" aria-label="轨迹清洗">
+            <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/><path d="M17 15l2 2 4-4" transform="translate(-2 -1)"/></svg></span>
+            <span class="rail-label">轨迹清洗</span>
+          </a>
+          <a class="rail-item {{if eq .Page "analytics"}}active{{end}}" href="/analytics" title="数据分析" aria-label="数据分析">
+            <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+            <span class="rail-label">数据分析</span>
+          </a>
+        </div></div>
+      </div>
+    </div>
+
     <div class="rail-spacer"></div>
-    <a class="rail-item {{if eq .Page "settings"}}active{{end}}" href="/settings" title="系统设置" aria-label="系统设置">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span>
-      <span class="rail-label">系统设置</span>
-    </a>
-    <button class="rail-toggle" id="rail-toggle" type="button" aria-controls="rail" aria-expanded="false" title="展开菜单">
-      <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M6 17l5-5-5-5M13 17l5-5-5-5"/></svg></span>
-      <span class="rail-label" id="rail-toggle-label">展开菜单</span>
-    </button>
-    <div class="rail-avatar" title="调度员 · 吴海波">
-      <span class="rail-avatar-mark">吴</span>
-      <span class="rail-label rail-user"><b>吴海波</b><small>调度管理员</small></span>
+    <div class="rail-footer">
+      <a class="rail-item {{if eq .Page "settings"}}active{{end}}" href="/settings" title="系统设置" aria-label="系统设置">
+        <span class="rail-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></span>
+        <span class="rail-label">系统设置</span>
+      </a>
+      <button class="rail-toggle" id="rail-toggle" type="button" aria-controls="rail" aria-expanded="false" title="展开菜单">
+        <span class="rail-ico"><svg viewBox="0 0 24 24"><path d="M6 17l5-5-5-5M13 17l5-5-5-5"/></svg></span>
+        <span class="rail-label" id="rail-toggle-label">展开菜单</span>
+      </button>
+      <div class="rail-avatar" title="调度员 · 吴海波">
+        <span class="rail-avatar-mark">吴</span>
+        <span class="rail-label rail-user"><b>吴海波</b><small>调度管理员</small></span>
+      </div>
     </div>
   </nav>
 
@@ -99,26 +137,265 @@
 
   <div class="toast" id="toast" role="status"></div>
   <script>
-  // 侧边栏仅由用户手动控制展开 / 收起，不再随鼠标悬停或焦点自动切换
   (function(){
-    var root = document.documentElement;
-    var key = 'haul.rail.expanded';
-    var btn = document.getElementById('rail-toggle');
-    var label = document.getElementById('rail-toggle-label');
-    if (!btn) return;
-    function sync(){
-      var open = root.classList.contains('rail-expanded');
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      btn.title = open ? '收起菜单' : '展开菜单';
-      if (label) label.textContent = open ? '收起菜单' : '展开菜单';
+    var root = document.documentElement, rail = document.getElementById('rail');
+    if (!rail) return;
+    var nav = document.getElementById('rail-nav'), ind = document.getElementById('rail-indicator');
+    var btn = document.getElementById('rail-toggle'), label = document.getElementById('rail-toggle-label');
+    var key = 'haul.rail.expanded', indKey = 'haul.rail.ind', fixTimer = 0, slideTimer = 0, trackRaf = 0, flyTimer = 0;
+    var groups = Array.prototype.slice.call(rail.querySelectorAll('.rail-group'));
+    var expanded = root.classList.contains('rail-expanded');
+    var bodyOf = function(g){ return g.querySelector('.rail-group-body'); };
+    var innerOf = function(g){ return g.querySelector('.rail-group-inner'); };
+    var flyOf = function(g){ return g.querySelector('.rail-flyout'); };
+
+    // ② 折叠式侧边栏：仅手动切换，状态持久化，避免首屏闪烁
+    function syncHeads(){
+      groups.forEach(function(g){
+        var h = g.querySelector('.rail-group-head');
+        if (h) h.setAttribute('aria-expanded', (expanded ? g.classList.contains('is-open') : g.classList.contains('is-flyout')) ? 'true' : 'false');
+      });
     }
-    btn.addEventListener('click', function(){
-      var open = !root.classList.contains('rail-expanded');
-      root.classList.toggle('rail-expanded', open);
-      try { localStorage.setItem(key, open ? '1' : '0'); } catch (e) {}
-      sync();
+    function syncToggle(){
+      btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      btn.title = expanded ? '收起菜单' : '展开菜单';
+      if (label) label.textContent = expanded ? '收起菜单' : '展开菜单';
+      rail.classList.toggle('is-collapsed', !expanded);
+      syncHeads();
+    }
+    function trackIndicator(ms){
+      clearTimeout(fixTimer);
+      cancelAnimationFrame(trackRaf);
+      ind.classList.remove('is-sliding');
+      clearTimeout(slideTimer);
+      ind.classList.add('is-tracking');
+      var start = performance.now();
+      (function step(now){
+        moveIndicator(true);
+        if (now - start < ms) trackRaf = requestAnimationFrame(step);
+        else ind.classList.remove('is-tracking');
+      })(start);
+    }
+    function setExpanded(v){
+      closeFlyouts();
+      expanded = !!v;
+      root.classList.toggle('rail-expanded', expanded);
+      try { localStorage.setItem(key, expanded ? '1' : '0'); } catch (e) {}
+      syncToggle();
+      applyAccordion(false, true);
+      trackIndicator(640);
+    }
+    if (btn) btn.addEventListener('click', function(){ setExpanded(!expanded); });
+
+    // ① 滑动指示器：整块高亮沿侧栏平滑滑到选中项，并随目标位置/宽度变形
+    // 位置写入 sessionStorage，使点击菜单整页跳转后仍能从上一页位置滑到新位置
+    function readInd(){
+      try {
+        var v = JSON.parse(sessionStorage.getItem(indKey) || 'null');
+        if (v && typeof v.x === 'number' && typeof v.y === 'number') return v;
+      } catch (e) {}
+      return null;
+    }
+    function placeBox(box, instant, remember){
+      if (!ind || !box) return;
+      ind.style.transition = instant ? 'none' : '';
+      ind.style.opacity = '1';
+      ind.style.width = box.w + 'px';
+      ind.style.height = box.h + 'px';
+      ind.style.transform = 'translate3d(' + box.x + 'px,' + box.y + 'px,0)';
+      if (instant) { void ind.offsetHeight; ind.style.transition = ''; }
+      if (remember !== false) {
+        try { sessionStorage.setItem(indKey, JSON.stringify({x:box.x,y:box.y,w:box.w,h:box.h,t:Date.now()})); } catch (e) {}
+      }
+      if (!instant) {
+        ind.classList.add('is-sliding');
+        clearTimeout(slideTimer);
+        slideTimer = setTimeout(function(){ ind.classList.remove('is-sliding'); }, 520);
+      }
+    }
+    function indicatorTarget(){
+      if (!expanded) {
+        // 收折态：主高亮始终留在当前选中分组，浮出菜单的二级项由浮层内高亮负责
+        var cur = rail.querySelector('.rail-group.is-current');
+        return cur ? cur.querySelector('.rail-group-head') : null;
+      }
+      var active = rail.querySelector('.rail-item.active');
+      if (active) {
+        var g = active.closest('.rail-group');
+        if (!g || g.classList.contains('is-open')) return active;
+      }
+      return rail.querySelector('.rail-group.is-current .rail-group-head') || active;
+    }
+    function targetBoxOf(){
+      var el = indicatorTarget();
+      if (!el) return null;
+      var rr = rail.getBoundingClientRect(), tr = el.getBoundingClientRect();
+      if (!tr.height || !tr.width) return null;
+      return {
+        x: Math.round(tr.left - rr.left), y: Math.round(tr.top - rr.top),
+        w: Math.round(tr.width), h: Math.round(tr.height)
+      };
+    }
+    function moveIndicator(instant){ placeBox(targetBoxOf(), instant, true); }
+
+    // ④ 浮出式二级菜单：收折态点击分组图标时，从侧栏右侧滑出该组子菜单
+    function buildFlyouts(){
+      groups.forEach(function(g){
+        var inner = innerOf(g), head = g.querySelector('.rail-group-head');
+        Array.prototype.slice.call(inner.querySelectorAll('.rail-item')).forEach(function(item, i){
+          item.style.setProperty('--stagger', (i * 40) + 'ms');
+        });
+        var fly = document.createElement('div');
+        fly.className = 'rail-flyout';
+        fly.setAttribute('role', 'menu');
+        fly.setAttribute('aria-label', head ? (head.getAttribute('aria-label') || '') : '');
+        var title = document.createElement('div');
+        title.className = 'rail-flyout-title';
+        title.textContent = head ? (head.getAttribute('title') || '') : '';
+        var list = document.createElement('div');
+        list.className = 'rail-flyout-list';
+        var find = document.createElement('span');
+        find.className = 'rail-flyout-indicator';
+        find.setAttribute('aria-hidden', 'true');
+        list.appendChild(find);
+        Array.prototype.slice.call(inner.querySelectorAll('.rail-item')).forEach(function(item, i){
+          var clone = item.cloneNode(true);
+          clone.style.transitionDelay = (60 + i * 38) + 'ms';
+          list.appendChild(clone);
+        });
+        fly.appendChild(title);
+        fly.appendChild(list);
+        g.appendChild(fly);
+      });
+    }
+    function flyoutTarget(g){
+      var fly = flyOf(g);
+      return fly ? fly.querySelector('.rail-flyout-list .rail-item.active') : null;
+    }
+    function moveFlyoutIndicator(g, instant){
+      var fly = flyOf(g);
+      if (!fly) return;
+      var find = fly.querySelector('.rail-flyout-indicator'), t = flyoutTarget(g);
+      if (!find) return;
+      if (!t || !t.offsetHeight) { find.style.opacity = '0'; return; }
+      find.style.transition = instant ? 'none' : '';
+      find.style.opacity = '1';
+      find.style.height = t.offsetHeight + 'px';
+      find.style.transform = 'translate3d(0,' + t.offsetTop + 'px,0)';
+      if (instant) { void find.offsetHeight; find.style.transition = ''; }
+    }
+    function positionFlyout(g){
+      var fly = flyOf(g), head = g.querySelector('.rail-group-head');
+      if (!fly || !head) return;
+      var rr = rail.getBoundingClientRect(), hr = head.getBoundingClientRect();
+      var max = rail.clientHeight - fly.offsetHeight - 10;
+      var top = Math.max(6, Math.min(hr.top - rr.top, max));
+      fly.style.top = Math.round(top) + 'px';
+      var arrow = Math.max(10, Math.min(hr.top - rr.top - top + 15, fly.offsetHeight - 20));
+      fly.style.setProperty('--arrow-top', Math.round(arrow) + 'px');
+    }
+    function closeFlyouts(){
+      var had = !!rail.querySelector('.rail-group.is-flyout');
+      clearTimeout(flyTimer);
+      groups.forEach(function(g){ g.classList.remove('is-flyout'); });
+      if (had) syncHeads();
+    }
+    function openFlyout(g){
+      closeFlyouts();
+      positionFlyout(g);
+      g.classList.add('is-flyout');
+      syncHeads();
+      var find = flyOf(g).querySelector('.rail-flyout-indicator');
+      find.style.transition = 'none';
+      find.style.opacity = '0';
+      find.style.transform = 'translate3d(0,0,0)';
+      void find.offsetHeight;
+      find.style.transition = '';
+      flyTimer = setTimeout(function(){ moveFlyoutIndicator(g, false); }, 90);
+    }
+
+    // ③ 手风琴菜单（展开态）：互斥展开，点当前组可收起
+    // 显式设置 body 高度触发高度过渡，指示器用同款缓动同步滑行，子项错峰淡入
+    function applyAccordion(animate, deferIndicator){
+      var snaps = groups.map(function(g){
+        var body = bodyOf(g);
+        return {
+          body: body,
+          oldH: body.getBoundingClientRect().height,
+          newH: (!expanded || !g.classList.contains('is-open')) ? 0 : innerOf(g).scrollHeight
+        };
+      });
+      snaps.forEach(function(s){ s.body.style.transition = 'none'; s.body.style.height = s.newH + 'px'; });
+      void nav.offsetHeight;
+      // 在高度过渡启动前按最终布局取目标，避免向上切换时先滑到旧位置再回弹
+      var finalBox = !deferIndicator ? targetBoxOf() : null;
+      if (animate) {
+        snaps.forEach(function(s){ s.body.style.height = s.oldH + 'px'; });
+        void nav.offsetHeight;
+      }
+      snaps.forEach(function(s){ s.body.style.transition = ''; });
+      if (animate) snaps.forEach(function(s){ s.body.style.height = s.newH + 'px'; });
+      if (!deferIndicator) placeBox(finalBox, !animate, true);
+      clearTimeout(fixTimer);
+      if (!deferIndicator) fixTimer = setTimeout(function(){ moveIndicator(false); }, 560);
+    }
+    function setOpenGroup(target){
+      groups.forEach(function(g){
+        g.classList.toggle('is-open', g === target);
+      });
+      syncHeads();
+      applyAccordion(true);
+    }
+    groups.forEach(function(g){
+      var head = g.querySelector('.rail-group-head');
+      if (!head) return;
+      head.addEventListener('click', function(e){
+        e.stopPropagation();
+        if (!expanded){
+          if (g.classList.contains('is-flyout')) { closeFlyouts(); }
+          else { openFlyout(g); }
+          return;
+        }
+        var opening = !g.classList.contains('is-open');
+        setOpenGroup(opening ? g : null);
+      });
     });
-    sync();
+    document.addEventListener('click', function(e){
+      if (!e.target.closest('.rail-group-head')) closeFlyouts();
+    });
+    document.addEventListener('keydown', function(e){
+      if (e.key === 'Escape') closeFlyouts();
+    });
+
+    buildFlyouts();
+    syncToggle();
+    var prevInd = readInd();
+    applyAccordion(false);
+    var currInd = readInd();
+    if (prevInd && currInd && (Math.abs(prevInd.x - currInd.x) > 3 || Math.abs(prevInd.y - currInd.y) > 3 || Math.abs(prevInd.w - currInd.w) > 3)) {
+      // 跨页导航：先从上一页的位置起手，再平滑滑到当前选中项
+      placeBox(prevInd, true, false);
+      requestAnimationFrame(function(){
+        requestAnimationFrame(function(){ moveIndicator(false); });
+      });
+    }
+    if (rail.addEventListener) {
+      rail.addEventListener('transitionend', function(e){
+        if (e.target === rail && e.propertyName === 'width') {
+          var fg = rail.querySelector('.rail-group.is-flyout');
+          if (fg) positionFlyout(fg);
+          moveIndicator(false);
+        }
+      });
+    }
+    window.addEventListener('resize', function(){
+      var fg = rail.querySelector('.rail-group.is-flyout');
+      if (fg) positionFlyout(fg);
+      moveIndicator(false);
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function(){ moveIndicator(false); });
+    }
   })();
   function initPage(){
     document.querySelectorAll('[data-title]').forEach(function(el){ el.title = el.getAttribute('data-title'); });
